@@ -3661,30 +3661,9 @@ private getFechaActual(): string {
   const segundo = now.getSeconds().toString().padStart(2, '0');
   return `${anio}${mes}${dia}_${hora}${minuto}${segundo}`;
 }
-// Método para obtener inicio de página
-getInicioPagina(): number {
-  return (this.paginaActual - 1) * this.itemsPorPagina + 1;
-}
 
-// Método para obtener fin de página
-getFinPagina(): number {
-  const fin = this.paginaActual * this.itemsPorPagina;
-  return Math.min(fin, this.historialFiltrado.length);
-}
 
-// MODIFICA cambiarPagina
-cambiarPagina() {
-  this.actualizarPaginacion();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-  this.guardarEstadoAntesDeNavegar();
-}
 
-// MODIFICA cambiarItemsPorPagina
-cambiarItemsPorPagina() {
-  this.paginaActual = 1;
-  this.actualizarPaginacion();
-  this.guardarEstadoAntesDeNavegar();
-}
 // AÑADE este método para restaurar después de volver
 cargarHistorial() {
   this.restaurarEstadoGuardado();
@@ -3883,4 +3862,133 @@ private abrirWhatsAppConMensaje(numeroTelefono: string, mensaje: string): void {
     // Abrir en NUEVA PESTAÑA para no abandonar la aplicación
     window.open(whatsappUrl, '_blank');
 }
+// src/app/features/pages/repartidor/historial-entregas/historial-entregas.component.ts
+
+// ========== PAGINACIÓN MEJORADA ==========
+
+/**
+ * Obtiene el array de páginas para mostrar (máximo 5)
+ */
+get paginas(): number[] {
+  const total = this.totalPaginas;
+  const current = this.paginaActual;
+  const pages = [];
+  
+  // Calcular inicio y fin del bloque de 5 páginas
+  let start = Math.max(1, current - 2);
+  let end = Math.min(total, start + 4);
+  
+  // Si el bloque es menor a 5, ajustar el inicio
+  if (end - start < 4) {
+    start = Math.max(1, end - 4);
+  }
+  
+  for (let i = start; i <= end; i++) {
+    pages.push(i);
+  }
+  
+  return pages;
+}
+
+/**
+ * Cambiar a una página específica (sin scroll automático)
+ */
+cambiarPagina(pagina: number) {
+  if (pagina < 1 || pagina > this.totalPaginas) return;
+  
+  this.paginaActual = pagina;
+  this.actualizarPaginacion();
+  
+  // ✅ ELIMINADO: scroll automático
+  // this.guardarEstadoAntesDeNavegar(); // Opcional
+}
+
+/**
+ * Saltar páginas de 5 en 5 (o el delta indicado)
+ * Si el salto excede el total, va a la última página.
+ */
+saltarPaginas(delta: number) {
+  const nuevaPagina = this.paginaActual + delta;
+  if (nuevaPagina < 1) {
+    this.cambiarPagina(1);
+  } else if (nuevaPagina > this.totalPaginas) {
+    this.cambiarPagina(this.totalPaginas);
+  } else {
+    this.cambiarPagina(nuevaPagina);
+  }
+}
+
+/**
+ * Cambiar items por página - RESETEA A PÁGINA 1 (sin scroll)
+ */
+cambiarItemsPorPagina() {
+  this.paginaActual = 1;
+  this.actualizarPaginacion();
+  // ✅ ELIMINADO: scroll automático
+  // this.guardarEstadoAntesDeNavegar();
+}
+
+getInicioPagina(): number {
+  if (this.historialFiltrado.length === 0) return 0;
+  return (this.paginaActual - 1) * this.itemsPorPagina + 1;
+}
+
+getFinPagina(): number {
+  if (this.historialFiltrado.length === 0) return 0;
+  const fin = this.paginaActual * this.itemsPorPagina;
+  return Math.min(fin, this.historialFiltrado.length);
+}
+
+/**
+ * Total filtrado de entregas pagadas
+ */
+getTotalEntregasFiltradas(): number {
+  return this.historialFiltrado
+    .filter(e => e.estado === 'Pagado')
+    .reduce((sum, e) => sum + (Number(e.total) || 0), 0);
+}
+
+/**
+ * Formatear fecha para tabla
+ */
+formatearFechaParaTabla(fecha: string): string {
+  if (!fecha) return '';
+  try {
+    const fechaObj = new Date(fecha);
+    if (isNaN(fechaObj.getTime())) return fecha;
+    
+    const dia = fechaObj.getDate().toString().padStart(2, '0');
+    const mes = (fechaObj.getMonth() + 1).toString().padStart(2, '0');
+    const anio = fechaObj.getFullYear();
+    
+    return `${dia}/${mes}/${anio}`;
+  } catch {
+    return fecha;
+  }
+}
+
+/**
+ * Formatear hora para tabla
+ */
+formatearHoraParaTabla(hora: string): string {
+  if (!hora) return '';
+  
+  try {
+    // Si viene en formato HH:MM:SS
+    if (hora.includes(':')) {
+      const partes = hora.split(':');
+      if (partes.length >= 2) {
+        let h = parseInt(partes[0]);
+        const m = partes[1];
+        const ampm = h >= 12 ? 'p. m.' : 'a. m.';
+        h = h % 12 || 12;
+        return `${h}:${m} ${ampm}`;
+      }
+    }
+    return hora;
+  } catch {
+    return hora;
+  }
+}
+
 }

@@ -35,14 +35,14 @@ import { Lote } from '../../core/models/lote.model';
 
       <div class="modal-body">
         <!-- ✅ ALERTA DE CADUCADO -->
-        <div *ngIf="getDiasRestantes() < 0" class="alert-caducado">
-          <mat-icon>warning</mat-icon>
-          <div class="alert-content">
-            <strong>⚠️ LOTE CADUCADO</strong>
-            <!-- ✅ USAR getDiasAbsolutos() en lugar de Math.abs() -->
-            <p>Este lote caducó hace {{ getDiasAbsolutos() }} días</p>
-          </div>
+       <!-- detalle-lote-modal.component.html -->
+      <div *ngIf="getDiasRestantes() < 0" class="alert-caducado">
+        <mat-icon>warning</mat-icon>
+        <div class="alert-content">
+          <strong>⚠️ LOTE CADUCADO</strong>
+          <p>Este lote caducó hace {{ getDiasAbsolutos() }} día{{ getDiasAbsolutos() > 1 ? 's' : '' }}</p>
         </div>
+      </div>
 
         <div *ngIf="getDiasRestantes() >= 0 && getDiasRestantes() <= 7" class="alert-critico">
           <mat-icon>warning</mat-icon>
@@ -462,21 +462,29 @@ export class DetalleLoteModalComponent {
     return '';
   }
 
-  calcularDiasParaCaducar(): number {
-    const hoy = new Date();
-    const caducidad = new Date(this.data.fecha_caducidad);
-    const diffTime = caducidad.getTime() - hoy.getTime();
-    return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+// ✅ MODIFICAR: calcularDiasParaCaducar
+calcularDiasParaCaducar(): number {
+  const caducidad = this.obtenerFechaLocal(this.data.fecha_caducidad);
+  const hoy = new Date();
+  hoy.setHours(0, 0, 0, 0);
+  
+  const diffTime = caducidad.getTime() - hoy.getTime();
+  const diffDays = diffTime / (1000 * 60 * 60 * 24);
+  
+  if (diffDays < 0) {
+    return Math.floor(diffDays);
   }
+  return Math.ceil(diffDays);
+}
 
-  getDiasRestantes(): number {
-    return this.calcularDiasParaCaducar();
-  }
 
-  // ✅ NUEVO MÉTODO: Obtener el valor absoluto de los días
-  getDiasAbsolutos(): number {
-    return Math.abs(this.getDiasRestantes());
-  }
+getDiasRestantes(): number {
+  return this.calcularDiasParaCaducar();
+}
+
+getDiasAbsolutos(): number {
+  return Math.abs(this.calcularDiasParaCaducar());
+}
 
   getDiasClass(): string {
     const dias = this.calcularDiasParaCaducar();
@@ -540,4 +548,20 @@ export class DetalleLoteModalComponent {
   cerrar(): void {
     this.dialogRef.close();
   }
+  // ✅ NUEVO: Función para obtener fecha sin zona horaria
+private obtenerFechaLocal(fechaStr: string): Date {
+  if (fechaStr.includes('T')) {
+    fechaStr = fechaStr.split('T')[0];
+  }
+  
+  const partes = fechaStr.split('-');
+  if (partes.length === 3) {
+    const año = parseInt(partes[0]);
+    const mes = parseInt(partes[1]) - 1;
+    const dia = parseInt(partes[2]);
+    return new Date(año, mes, dia);
+  }
+  
+  return new Date(fechaStr);
+}
 }

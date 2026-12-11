@@ -197,28 +197,32 @@
               class="result-item hover-lift"
               (mousedown)="seleccionarProducto(producto)">
               <div class="result-item-content">
-                <div class="product-image-placeholder">
-                  <i class="material-icons">shopping_bag</i>
-                </div>
-                <div class="result-text">
-                  <strong>{{ producto.nombre | truncate:25 }}</strong>
-                  <div class="result-meta">
-                    <span class="meta-item">
-                      <i class="material-icons">attach_money</i>
-                      S/ {{ producto.precio | number:'1.2-2' }}
-                    </span>
-                    <span class="meta-item">
-                      <i class="material-icons">layers</i>
-                      Stock: {{ producto.stock }}
-                    </span>
-                    <span class="meta-item">
-                      <i class="material-icons">category</i>
-                      {{ producto.categoria?.nombre || 'General' | truncate:15 }}
-                    </span>
-                  </div>
-                </div>
-                <i class="material-icons result-action">add_circle_outline</i>
-              </div>
+  <div class="product-image-placeholder">
+    <i class="material-icons">shopping_bag</i>
+  </div>
+  <div class="result-text">
+    <strong>{{ producto.nombre | truncate:25 }}</strong>
+    <div class="result-meta">
+      <span class="meta-item">
+        <i class="material-icons">attach_money</i>
+        S/ {{ producto.precio | number:'1.2-2' }}
+      </span>
+      <span class="meta-item">
+        <i class="material-icons">layers</i>
+        Stock: {{ producto.stock }}
+      </span>
+      <span class="meta-item">
+        <i class="material-icons">category</i>
+        {{ producto.categoria?.nombre || 'General' }}
+      </span>
+      <span class="meta-item">
+        <i class="material-icons">local_offer</i>
+        {{ producto.marca?.nombre || 'N/A' }}
+      </span>
+    </div>
+  </div>
+  <i class="material-icons result-action">add_circle_outline</i>
+</div>
             </div>
           </div>
         </div>

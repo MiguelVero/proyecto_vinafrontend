@@ -5,7 +5,17 @@
     <div class="header-content">
       <div class="title-section">
         <h1 class="page-title">Gestión de Productos</h1>
-        
+        <!-- ✅ NUEVO: Botón de Sincronización si hay inconsistencias -->
+  <button *ngIf="getProductosInconsistentes() > 0 && canEdit()" 
+          mat-raised-button 
+          color="warn" 
+          (click)="sincronizarStocks()" 
+          class="btn-sync-stock"
+          matTooltip="Hay productos con stock inconsistente. Haz clic para reparar.">
+    <mat-icon>build</mat-icon>
+    Reparar Stock ({{ getProductosInconsistentes() }})
+  </button>
+
         <!-- ✅ Indicador para vendedores -->
         <div class="vendedor-notice" *ngIf="isVendedor">
           <mat-icon>visibility</mat-icon>
@@ -22,16 +32,33 @@
       </div>
     </div>
   </div>
+<!-- En la sección de búsqueda, agrega los botones -->
+<div class="search-section">
+  <mat-form-field appearance="outline" class="search-field">
+    <mat-label>Buscar productos</mat-label>
+    <input matInput (keyup)="applyFilter($event)" placeholder="Nombre, descripción...">
+    <mat-icon matSuffix>search</mat-icon>
+  </mat-form-field>
 
-  <!-- Barra de búsqueda compacta -->
-  <div class="search-section">
-    <mat-form-field appearance="outline" class="search-field">
-      <mat-label>Buscar productos</mat-label>
-      <input matInput (keyup)="applyFilter($event)" placeholder="Nombre, descripción...">
-      <mat-icon matSuffix>search</mat-icon>
-    </mat-form-field>
+  <!-- ✅ NUEVO: Botones de filtro por estado -->
+  <div class="estado-filtros" style="margin-top: 1rem; display: flex; gap: 0.5rem;">
+    <button mat-stroked-button 
+            [color]="filtroEstado === 'todos' ? 'primary' : ''"
+            (click)="filtrarPorEstado('todos')">
+      <mat-icon>list</mat-icon> Todos
+    </button>
+    <button mat-stroked-button 
+            [color]="filtroEstado === 'activos' ? 'primary' : ''"
+            (click)="filtrarPorEstado('activos')">
+      <mat-icon>check_circle</mat-icon> Activos
+    </button>
+    <button mat-stroked-button 
+            [color]="filtroEstado === 'inactivos' ? 'primary' : ''"
+            (click)="filtrarPorEstado('inactivos')">
+      <mat-icon>block</mat-icon> Inactivos
+    </button>
   </div>
-
+</div>
   <!-- Contenedor de tabla responsive -->
   <div class="table-section">
     <div class="table-container">
@@ -91,9 +118,12 @@
               <span *ngIf="product.stock === 0" class="stock-badge">Agotado</span>
               <span *ngIf="product.stock > 0 && product.stock < 10" class="stock-badge warning">Bajo</span>
               <!-- ✅ NUEVO: Indicador de stock inconsistente -->
-              <span *ngIf="product.stockInconsistente" class="stock-badge danger" matTooltip="El stock incluye productos caducados">
-                <mat-icon>warning</mat-icon> Revisar
-              </span>
+            <!-- En producto-list.component.html, columna de stock -->
+      <span *ngIf="product.stockInconsistente" 
+            class="stock-badge danger" 
+            matTooltip="El stock del producto no coincide con la suma de sus lotes activos. Puede haber lotes desactivados con stock o productos caducados.">
+        <mat-icon>warning</mat-icon> Revisar
+      </span>
             </div>
           </td>
         </ng-container>
@@ -148,28 +178,36 @@
               </td>
             </ng-container>
 
-            <!-- ✅ COLUMNA ACCIONES - SOLO PARA NO VENDEDORES -->
-            <ng-container matColumnDef="acciones" *ngIf="canEdit()">
-              <th mat-header-cell *matHeaderCellDef class="column-acciones"> 
-                <div class="column-header">Acciones</div>
-              </th>
-              <td mat-cell *matCellDef="let product" class="column-acciones">
-                <div class="action-buttons">
-                  <button mat-icon-button color="primary" 
-                          (click)="openEditDialog(product)" 
-                          matTooltip="Editar producto"
-                          class="action-btn">
-                    <mat-icon>edit</mat-icon>
-                  </button>
-                  <button mat-icon-button color="warn" 
-                          (click)="deleteProduct(product)" 
-                          matTooltip="Eliminar producto"
-                          class="action-btn">
-                    <mat-icon>delete</mat-icon>
-                  </button>
-                </div>
-              </td>
-            </ng-container>
+ <!-- ✅ COLUMNA ACCIONES CORREGIDA -->
+<ng-container matColumnDef="acciones" *ngIf="canEdit()">
+  <th mat-header-cell *matHeaderCellDef class="column-acciones"> 
+    <div class="column-header">Acciones</div>
+  </th>
+  <td mat-cell *matCellDef="let product" class="column-acciones">
+    <div class="action-buttons">
+      <!-- Editar -->
+      <button mat-icon-button color="primary" (click)="openEditDialog(product)" matTooltip="Editar producto">
+        <mat-icon>edit</mat-icon>
+      </button>
+      
+      <!-- ✅ Desactivar solo si está activo (true) -->
+      <button *ngIf="product.activo === true" 
+              mat-icon-button color="warn" 
+              (click)="desactivarProducto(product)" 
+              matTooltip="Desactivar producto">
+        <mat-icon>block</mat-icon>
+      </button>
+      
+      <!-- ✅ Reactivar solo si está inactivo (false) -->
+      <button *ngIf="product.activo === false" 
+              mat-icon-button color="accent" 
+              (click)="reactivarProducto(product)" 
+              matTooltip="Reactivar producto">
+        <mat-icon>restore</mat-icon>
+      </button>
+    </div>
+  </td>
+</ng-container>
 
             <tr mat-header-row *matHeaderRowDef="displayedColumns" class="header-row"></tr>
             <tr mat-row *matRowDef="let row; columns: displayedColumns" class="data-row"></tr>

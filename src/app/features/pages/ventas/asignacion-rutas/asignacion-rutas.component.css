@@ -1006,3 +1006,15 @@
   gap: 10px;
   align-items: center;
 }
+/* Mejora de contraste en header */
+.header-section .page-title,
+.header-section .page-title i,
+.header-section .page-subtitle {
+  color: #ffffff !important;
+}
+.header-section .page-title i {
+  color: rgba(255, 255, 255, 0.9) !important;
+}
+.header-section .page-subtitle {
+  color: rgba(255, 255, 255, 0.85) !important;
+}

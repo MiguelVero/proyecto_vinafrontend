@@ -17,13 +17,17 @@
         </mat-error>
       </mat-form-field>
 
-      <!-- Tipo de Movimiento -->
+        <!-- En movimiento-stock-unificado-form.component.html -->
       <mat-form-field appearance="outline" class="full-width">
         <mat-label>🔄 Tipo de Movimiento *</mat-label>
         <mat-select formControlName="tipo_movimiento">
-          <mat-option *ngFor="let tipo of tiposMovimiento" [value]="tipo.value">
-            {{ tipo.label }}
+          <!-- ✅ Ocultar "Ingreso" si el producto tiene receta -->
+          <mat-option *ngIf="!productoSeleccionado?.tiene_receta" value="ingreso">
+            📥 Ingreso
           </mat-option>
+          <mat-option value="egreso">📤 Egreso</mat-option>
+          <mat-option value="ajuste">⚖️ Ajuste</mat-option>
+          <mat-option value="devolucion">🔄 Devolución</mat-option>
         </mat-select>
       </mat-form-field>
 

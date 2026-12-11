@@ -1,11 +1,16 @@
 <!-- src/app/features/pages/servicios/servicio-list.component.html -->
 <div class="servicios-container">
-  <!-- Header -->
+  <!-- Header con botón Nuevo Servicio -->
   <div class="header-container">
     <div class="header-content">
       <div class="title-section">
         <h1 class="page-title">Gestión de Servicios</h1>
         <p class="page-subtitle">Administra los servicios adicionales que ofrece la empresa</p>
+      </div>
+      <div class="header-actions">
+        <button mat-raised-button color="primary" (click)="nuevoServicio()">
+          <mat-icon>add</mat-icon> Nuevo Servicio
+        </button>
       </div>
     </div>
   </div>
@@ -16,7 +21,7 @@
     <p>Cargando servicios...</p>
   </div>
 
-  <!-- Tabla de servicios -->
+  <!-- Tabla de servicios (sin columna Marca) -->
   <div *ngIf="!isLoading" class="table-container">
     <div *ngIf="servicios.length === 0" class="no-data">
       <mat-icon class="no-data-icon">build</mat-icon>
@@ -26,53 +31,55 @@
 
     <div *ngIf="servicios.length > 0" class="table-wrapper">
       <table mat-table [dataSource]="servicios" class="servicios-table">
-        <!-- Columna Nombre -->
+        <!-- Nombre -->
         <ng-container matColumnDef="nombre">
           <th mat-header-cell *matHeaderCellDef> Nombre </th>
           <td mat-cell *matCellDef="let servicio"> {{ servicio.nombre }} </td>
         </ng-container>
 
-        <!-- Columna Descripción -->
+        <!-- Descripción -->
         <ng-container matColumnDef="descripcion">
           <th mat-header-cell *matHeaderCellDef> Descripción </th>
           <td mat-cell *matCellDef="let servicio"> {{ servicio.descripcion || 'Sin descripción' }} </td>
         </ng-container>
 
-        <!-- Columna Precio -->
+        <!-- Precio -->
         <ng-container matColumnDef="precio">
           <th mat-header-cell *matHeaderCellDef> Precio </th>
           <td mat-cell *matCellDef="let servicio"> S/ {{ servicio.precio | number:'1.2-2' }} </td>
         </ng-container>
 
-        <!-- Columna Stock (opcional, para servicios que tengan límite) -->
+        <!-- Stock (Ilimitado si es 99999) -->
         <ng-container matColumnDef="stock">
           <th mat-header-cell *matHeaderCellDef> Stock </th>
           <td mat-cell *matCellDef="let servicio"> 
-            {{ servicio.stock === 99999 ? 'Ilimitado' : servicio.stock }} 
+            {{ servicio.stock === 99999 ? '♾️ Ilimitado' : servicio.stock }} 
           </td>
         </ng-container>
 
-        <!-- Columna Categoría -->
+        <!-- Categoría (forzamos "Bidón" si es servicio de recarga o fallback) -->
         <ng-container matColumnDef="categoria">
           <th mat-header-cell *matHeaderCellDef> Categoría </th>
-          <td mat-cell *matCellDef="let servicio"> {{ servicio.categoriaNombre || 'General' }} </td>
+          <td mat-cell *matCellDef="let servicio"> 
+            {{ servicio.categoriaNombre === 'General' ? 'Bidón' : servicio.categoriaNombre || 'Bidón' }} 
+          </td>
         </ng-container>
 
-        <!-- Columna Marca -->
-        <ng-container matColumnDef="marca">
-          <th mat-header-cell *matHeaderCellDef> Marca </th>
-          <td mat-cell *matCellDef="let servicio"> {{ servicio.marcaNombre || 'Sin marca' }} </td>
-        </ng-container>
-
-        <!-- Columna Acciones (solo administradores) -->
+        <!-- Acciones -->
         <ng-container matColumnDef="acciones">
           <th mat-header-cell *matHeaderCellDef> Acciones </th>
           <td mat-cell *matCellDef="let servicio">
+            <!-- Editar -->
             <button mat-icon-button color="primary" (click)="editarServicio(servicio)" matTooltip="Editar servicio">
               <mat-icon>edit</mat-icon>
             </button>
-            <button mat-icon-button color="warn" (click)="eliminarServicio(servicio)" matTooltip="Eliminar servicio">
-              <mat-icon>delete</mat-icon>
+            <!-- Desactivar (solo si está activo) -->
+            <button *ngIf="servicio.activo !== false" mat-icon-button color="warn" (click)="desactivarServicio(servicio)" matTooltip="Desactivar servicio">
+              <mat-icon>block</mat-icon>
+            </button>
+            <!-- Reactivar (solo si está inactivo) -->
+            <button *ngIf="servicio.activo === false" mat-icon-button color="accent" (click)="reactivarServicio(servicio)" matTooltip="Reactivar servicio">
+              <mat-icon>restore</mat-icon>
             </button>
           </td>
         </ng-container>

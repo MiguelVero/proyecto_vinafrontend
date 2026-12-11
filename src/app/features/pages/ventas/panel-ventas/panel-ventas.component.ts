@@ -12,6 +12,7 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { FechaService } from '../../../../core/services/fecha.service';
 import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
+import Swal from 'sweetalert2';
 @Component({
   selector: 'app-panel-ventas',
   standalone: true,
@@ -83,6 +84,16 @@ rangoAplicado = {
   inicio: '',
   fin: ''
 };
+
+// ✅ NUEVA PROPIEDAD
+  mostrarFiltroAvanzado = false; // Inicia oculto
+
+  // ✅ MÉTODO TOGGLE
+  toggleFiltroAvanzado() {
+    this.mostrarFiltroAvanzado = !this.mostrarFiltroAvanzado;
+  }
+
+
 
 // Método toggleExportDropdown - CORREGIDO
 toggleExportDropdown(event?: Event) {
@@ -1162,7 +1173,6 @@ establecerRangoRapido(tipo: string) {
     
     return resultado;
   }
-
 // Reemplaza el método aplicarFiltroRangoFechas():
 // MODIFICA aplicarFiltroRangoFechas
 aplicarFiltroRangoFechas() {
@@ -1179,18 +1189,34 @@ aplicarFiltroRangoFechas() {
     
     this.filtroFecha = '';
     
-    // Usar el método unificado para actualizar URL
     this.actualizarUrlConFiltros();
-    
     this.aplicarFiltrosConRango();
     
     const inicioFormateada = this.fechaService.formatFechaTabla(this.filtroRangoFechas.inicio);
     const finFormateada = this.fechaService.formatFechaTabla(this.filtroRangoFechas.fin);
-    this.mostrarAlerta(`Rango aplicado: ${inicioFormateada} - ${finFormateada}`, 'success');
+    
+    // ✅ REEMPLAZAR alert() por SweetAlert2
+    Swal.fire({
+      title: '✅ Rango aplicado',
+      text: `${inicioFormateada} - ${finFormateada}`,
+      icon: 'success',
+      timer: 2000,
+      showConfirmButton: false,
+      timerProgressBar: true,
+      toast: true,
+      position: 'top-end'
+    });
   } else {
-    this.mostrarAlerta('Por favor, seleccione ambas fechas para el rango', 'warning');
+    Swal.fire({
+      title: '⚠️ Fechas incompletas',
+      text: 'Por favor, seleccione ambas fechas para el rango.',
+      icon: 'warning',
+      confirmButtonText: 'Entendido',
+      confirmButtonColor: '#ffc107'
+    });
   }
 }
+
 // Añade este método para formatear fechas correctamente:
 private formatarFechaParaMostrar(fecha: string): string {
   if (!fecha) return '';
@@ -1605,39 +1631,30 @@ verDetalleVenta(id: number) {
   get totalPages(): number {
     return Math.ceil(this.totalItems / this.itemsPerPage);
   }
-// MODIFICA cambiarPagina
-cambiarPagina(pagina: number) {
-  this.currentPage = pagina;
-  
-  // Actualizar URL con página actual
-  this.router.navigate([], {
-    relativeTo: this.route,
-    queryParams: { pagina: this.currentPage },
-    queryParamsHandling: 'merge',
-    replaceUrl: true
-  });
-  
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-}
 
-  get paginas(): number[] {
-    const pages = [];
-    const total = this.totalPages;
-    const current = this.currentPage;
-    
-    let start = Math.max(1, current - 2);
-    let end = Math.min(total, start + 4);
-    
-    if (end - start < 4) {
-      start = Math.max(1, end - 4);
-    }
-    
-    for (let i = start; i <= end; i++) {
-      pages.push(i);
-    }
-    
-    return pages;
+
+// panel-ventas.component.ts
+
+get paginas(): number[] {
+  const total = this.totalPages;
+  const current = this.currentPage;
+  const pages = [];
+  
+  // Calcular inicio y fin del bloque de 5 páginas
+  let start = Math.max(1, current - 2);
+  let end = Math.min(total, start + 4);
+  
+  // Si el bloque es menor a 5, ajustar el inicio
+  if (end - start < 4) {
+    start = Math.max(1, end - 4);
   }
+  
+  for (let i = start; i <= end; i++) {
+    pages.push(i);
+  }
+  
+  return pages;
+}
 
 // REEMPLAZA el método limpiarFiltros completo
 limpiarFiltros() {
@@ -1808,5 +1825,45 @@ getRangoFechasFormateado(): string {
   const fin = this.fechaService.formatFechaInput(this.filtroRangoFechas.fin);
   
   return `${inicio} - ${fin}`;
+}
+
+// panel-ventas.component.ts
+
+// panel-ventas.component.ts
+
+// MODIFICAR el método saltarPaginas
+saltarPaginas(delta: number) {
+  const nuevaPagina = this.currentPage + delta;
+  
+  // Si el salto es hacia atrás y pasamos de 1, ir a 1
+  if (nuevaPagina < 1) {
+    this.cambiarPagina(1);
+    return;
+  }
+  
+  // Si el salto es hacia adelante y pasamos del total, ir a la última página
+  if (nuevaPagina > this.totalPages) {
+    this.cambiarPagina(this.totalPages);
+    return;
+  }
+  
+  // Si está dentro del rango, ir a la página calculada
+  this.cambiarPagina(nuevaPagina);
+}
+
+// panel-ventas.component.ts
+
+// MODIFICAR el método cambiarPagina
+cambiarPagina(pagina: number) {
+  if (pagina < 1 || pagina > this.totalPages) return;
+  this.currentPage = pagina;
+  this.router.navigate([], {
+    relativeTo: this.route,
+    queryParams: { pagina: this.currentPage },
+    queryParamsHandling: 'merge',
+    replaceUrl: true
+  });
+  // ❌ ELIMINAR ESTA LÍNEA:
+  // window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 }

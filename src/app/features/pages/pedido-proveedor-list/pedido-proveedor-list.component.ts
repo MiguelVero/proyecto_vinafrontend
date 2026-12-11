@@ -28,6 +28,7 @@ import { ConfirmDialogComponent } from '../../../components/confirm-dialog/confi
 import { PedidoProveedor } from '../../../core/models/pedido-proveedor.model';
 import { PedidoDetallesModalComponent } from '../../../components/pedido-detalles-modal/pedido-detalles-modal.component';
 import { FormsModule } from '@angular/forms'; // ✅ NUEVO IMPORT
+import Swal from 'sweetalert2';
 @Component({
   selector: 'app-pedido-proveedor-list',
   standalone: true,
@@ -338,31 +339,48 @@ verDetallesModal(pedido: PedidoProveedor): void {
     }
   });
 }
-  // ✅ MÉTODO PARA CAMBIAR ESTADO RÁPIDO
-  cambiarEstado(pedido: PedidoProveedor, nuevoEstado: number): void {
-    const dialogRef = this.dialog.open(ConfirmDialogComponent, {
-      width: '400px',
-      data: {
-        title: 'Cambiar Estado',
-        message: `¿Cambiar estado del pedido #${pedido.id_pedido} a "${this.getEstadoName(nuevoEstado)}"?`,
-        confirmText: 'Confirmar',
-        cancelText: 'Cancelar'
-      }
-    });
-
-    dialogRef.afterClosed().subscribe(result => {
-      if (result) {
-        this.pedidoService.updatePedido(pedido.id_pedido, { id_estado_pedido: nuevoEstado })
-          .subscribe({
-            next: () => {
-              this.showSuccess('Estado actualizado correctamente');
-              this.loadPedidos();
-            },
-            error: () => this.showError('Error al actualizar estado')
-          });
-      }
-    });
-  }
+// ✅ MÉTODO PARA CAMBIAR ESTADO RÁPIDO CON SWEETALERT
+cambiarEstado(pedido: PedidoProveedor, nuevoEstado: number): void {
+  Swal.fire({
+    title: 'Cambiar Estado',
+    text: `¿Cambiar estado del pedido #${pedido.id_pedido} a "${this.getEstadoName(nuevoEstado)}"?`,
+    icon: 'question',
+    showCancelButton: true,
+    confirmButtonText: 'Confirmar',
+    cancelButtonText: 'Cancelar',
+    confirmButtonColor: '#3085d6',
+    cancelButtonColor: '#6c757d',
+    backdrop: 'rgba(0,0,0,0.4)'
+  }).then((result) => {
+    if (result.isConfirmed) {
+      this.pedidoService.updatePedido(pedido.id_pedido, { id_estado_pedido: nuevoEstado })
+        .subscribe({
+          next: () => {
+            Swal.fire({
+              title: '✅ Estado actualizado',
+              text: 'El estado del pedido se ha actualizado correctamente.',
+              icon: 'success',
+              timer: 2000,
+              showConfirmButton: false,
+              timerProgressBar: true,
+              toast: true,
+              position: 'top-end'
+            });
+            this.loadPedidos();
+          },
+          error: () => {
+            Swal.fire({
+              title: '❌ Error',
+              text: 'No se pudo actualizar el estado.',
+              icon: 'error',
+              confirmButtonText: 'Entendido',
+              confirmButtonColor: '#d32f2f'
+            });
+          }
+        });
+    }
+  });
+}
 
   getEstadoName(idEstado: number): string {
     const estados: { [key: number]: string } = {

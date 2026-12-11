@@ -59,35 +59,15 @@ export class MovimientoStockUnificadoFormComponent implements OnInit, OnDestroy 
   opcionesCaducidadProductoActual: number[] = [6];
   numeroLoteDisplay: string = '';
   private numeroLoteCache: string = '';
-
-  // ✅ NUEVO: Para mostrar información del lote seleccionado
+ // ✅ NUEVO: Propiedad para el producto seleccionado
+  productoSeleccionado: Product | null = null;
   loteSeleccionado: Lote | null = null;
 
   configProductos: { [key: number]: any } = {
-    1: { 
-      mesesValidez: 6, 
-      prefijoLote: 'BL',
-      tipo: 'bidon',
-      opcionesCaducidad: [3, 6, 12]
-    },
-    2: { 
-      mesesValidez: 6, 
-      prefijoLote: 'VL',
-      tipo: 'bidon',
-      opcionesCaducidad: [3, 6, 12]
-    },
-    3: { 
-      mesesValidez: 12, 
-      prefijoLote: 'BP',
-      tipo: 'paquete',
-      opcionesCaducidad: [12, 18, 24]
-    },
-    4: { 
-      mesesValidez: 12, 
-      prefijoLote: 'VP',
-      tipo: 'paquete',
-      opcionesCaducidad: [12, 18, 24]
-    }
+    1: { mesesValidez: 6, prefijoLote: 'BL', tipo: 'bidon', opcionesCaducidad: [3, 6, 12] },
+    2: { mesesValidez: 6, prefijoLote: 'VL', tipo: 'bidon', opcionesCaducidad: [3, 6, 12] },
+    3: { mesesValidez: 12, prefijoLote: 'BP', tipo: 'paquete', opcionesCaducidad: [12, 18, 24] },
+    4: { mesesValidez: 12, prefijoLote: 'VP', tipo: 'paquete', opcionesCaducidad: [12, 18, 24] }
   };
 
   tiposMovimiento = [
@@ -130,7 +110,6 @@ export class MovimientoStockUnificadoFormComponent implements OnInit, OnDestroy 
     this.configurarEventosFormulario();
     this.configurarBusquedaLotes();
 
-    // ✅ NUEVO: Escuchar cambios en id_lote_existente para actualizar la información mostrada
     this.form.get('id_lote_existente')?.valueChanges.subscribe(loteId => {
       if (loteId) {
         this.loteSeleccionado = this.lotes.find(l => l.id_lote === loteId) || null;
@@ -145,27 +124,48 @@ export class MovimientoStockUnificadoFormComponent implements OnInit, OnDestroy 
     this.numeroLoteDisplay = '';
   }
 
-  private configurarEventosFormulario(): void {
+// src/app/components/movimiento-stock-unificado-form/movimiento-stock-unificado-form.component.ts
+
+ private configurarEventosFormulario(): void {
     this.form.get('id_producto')?.valueChanges.subscribe(productoId => {
+      // ✅ Actualizar la propiedad productoSeleccionado
+      this.productoSeleccionado = this.productos.find(p => p.id_producto === productoId) || null;
+
       if (productoId) {
+        // ✅ VALIDACIÓN: Si es ingreso y el producto tiene receta, bloquear
+        if (this.form.get('tipo_movimiento')?.value === 'ingreso' && this.productoSeleccionado?.tiene_receta) {
+          Swal.fire({
+            icon: 'info',
+            title: 'Producto con Receta',
+            html: `
+              <p>El producto <strong>${this.productoSeleccionado.nombre}</strong> se fabrica a partir de insumos.</p>
+              <p>Para ingresar stock de este producto, utiliza el botón <strong>🏭 Producción Rápida</strong>.</p>
+            `,
+            confirmButtonText: 'Entendido',
+            confirmButtonColor: '#3085d6'
+          }).then(() => {
+            // Cambiar a otro tipo de movimiento o limpiar
+            this.form.patchValue({ tipo_movimiento: 'egreso' });
+          });
+        }
+        
         this.actualizarConfiguracionProducto(productoId);
         this.cargarLotesDelProducto(productoId);
-        // ✅ Resetear selección de lote al cambiar de producto
         this.form.patchValue({ id_lote_existente: null });
         this.loteSeleccionado = null;
+      } else {
+        this.productoSeleccionado = null;
       }
     });
 
     this.form.get('tipo_movimiento')?.valueChanges.subscribe(tipo => {
       this.actualizarModoLote(tipo);
-      // ✅ Resetear selección de lote al cambiar de tipo
       this.form.patchValue({ id_lote_existente: null });
       this.loteSeleccionado = null;
     });
 
     this.form.get('gestion_lote')?.valueChanges.subscribe(modo => {
       this.actualizarValidacionesLote(modo);
-      // ✅ Resetear selección de lote al cambiar de modo
       this.form.patchValue({ id_lote_existente: null });
       this.loteSeleccionado = null;
     });
@@ -281,16 +281,13 @@ export class MovimientoStockUnificadoFormComponent implements OnInit, OnDestroy 
     return this.numeroLoteCache;
   }
 
-  // ✅ MÉTODO PARA VERIFICAR SI UN LOTE ESTÁ CADUCADO
   estaCaducado(fechaCaducidad: string): boolean {
     if (!fechaCaducidad) return false;
     const hoy = new Date();
-    // Crear fecha en zona horaria Perú para comparación correcta
     const fecha = new Date(fechaCaducidad + 'T23:59:59-05:00');
     return fecha < hoy;
   }
 
-  // ✅ MÉTODO CORREGIDO - Formatear fecha para mostrar
   private formatearFechaParaMostrar(fecha: string): string {
     if (!fecha) return '';
     
@@ -318,14 +315,12 @@ export class MovimientoStockUnificadoFormComponent implements OnInit, OnDestroy 
     }
   }
 
-  // ✅ MÉTODO displayLote (para el autocomplete - se mantiene por compatibilidad)
   displayLote(lote: Lote): string {
     if (!lote) return '';
     const fechaFormateada = this.formatearFechaParaMostrar(lote.fecha_caducidad);
     return `${lote.numero_lote} | Stock: ${lote.cantidad_actual} | Caduca: ${fechaFormateada}`;
   }
 
-  // ✅ MÉTODO onLoteSelected (para el autocomplete - se mantiene por compatibilidad)
   onLoteSelected(event: any): void {
     const lote = event.option.value;
     if (lote) {
@@ -340,7 +335,6 @@ export class MovimientoStockUnificadoFormComponent implements OnInit, OnDestroy 
     }
   }
 
-  // ✅ MÉTODO guardar
   async guardar(): Promise<void> {
     if (this.form.invalid) {
       this.marcarCamposInvalidos();
@@ -377,6 +371,7 @@ export class MovimientoStockUnificadoFormComponent implements OnInit, OnDestroy 
       } else {
         idLote = formValue.id_lote_existente || undefined;
         
+        // ✅ VALIDACIÓN PARA EGRESO (stock insuficiente)
         if (formValue.tipo_movimiento === 'egreso' && idLote) {
           const loteSeleccionado = this.lotes.find(l => l.id_lote === idLote);
           if (loteSeleccionado && loteSeleccionado.cantidad_actual < formValue.cantidad) {
@@ -398,6 +393,34 @@ export class MovimientoStockUnificadoFormComponent implements OnInit, OnDestroy 
             });
             this.isSubmitting = false;
             return;
+          }
+        }
+
+        // ✅ VALIDACIÓN PARA DEVOLUCIÓN (no superar capacidad del lote)
+        if (formValue.tipo_movimiento === 'devolucion' && idLote) {
+          const loteSeleccionado = this.lotes.find(l => l.id_lote === idLote);
+          if (loteSeleccionado) {
+            const nuevoStock = loteSeleccionado.cantidad_actual + formValue.cantidad;
+            if (nuevoStock > loteSeleccionado.cantidad_inicial) {
+              await Swal.fire({
+                icon: 'error',
+                title: '❌ Capacidad excedida',
+                html: `
+                  <div style="text-align: left; padding: 10px;">
+                    <p><strong>Lote:</strong> ${loteSeleccionado.numero_lote}</p>
+                    <p><strong>Capacidad inicial:</strong> ${loteSeleccionado.cantidad_inicial} unidades</p>
+                    <p><strong>Stock actual:</strong> ${loteSeleccionado.cantidad_actual} unidades</p>
+                    <p><strong>Cantidad a devolver:</strong> ${formValue.cantidad} unidades</p>
+                    <hr style="margin: 10px 0;">
+                    <p style="color: #d32f2f; font-weight: bold;">⚠️ No puedes superar la capacidad inicial del lote.</p>
+                  </div>
+                `,
+                confirmButtonColor: '#d32f2f',
+                confirmButtonText: 'Entendido'
+              });
+              this.isSubmitting = false;
+              return;
+            }
           }
         }
         
@@ -537,27 +560,24 @@ export class MovimientoStockUnificadoFormComponent implements OnInit, OnDestroy 
     this.dialogRef.close();
   }
 
-// src/app/components/movimiento-stock-unificado-form/movimiento-stock-unificado-form.component.ts
-
-cargarProductos(): void {
-  this.isLoading = true;
-  this.productService.getProducts().subscribe({
-    next: (productos) => {
-      // ✅ FILTRAR: Excluir el producto de recarga
-      this.productos = productos.filter(p => 
-        !p.nombre.toLowerCase().includes('recarga') &&
-        p.id_producto !== 5
-      );
-      this.isLoading = false;
-      this.form.get('id_producto')?.enable();
-    },
-    error: (err) => {
-      this.mostrarError('Error cargando productos');
-      this.isLoading = false;
-      this.form.get('id_producto')?.enable();
-    }
-  });
-}
+  cargarProductos(): void {
+    this.isLoading = true;
+    this.productService.getProducts().subscribe({
+      next: (productos) => {
+        this.productos = productos.filter(p => 
+          !p.nombre.toLowerCase().includes('recarga') &&
+          p.id_producto !== 5
+        );
+        this.isLoading = false;
+        this.form.get('id_producto')?.enable();
+      },
+      error: (err) => {
+        this.mostrarError('Error cargando productos');
+        this.isLoading = false;
+        this.form.get('id_producto')?.enable();
+      }
+    });
+  }
 
   get esIngreso(): boolean {
     return this.form.get('tipo_movimiento')?.value === 'ingreso';

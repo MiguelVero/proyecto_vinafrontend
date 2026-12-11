@@ -246,20 +246,5 @@
         </div>
       </div>
     </div>
-
-    <!-- Estado completamente vacío -->
-    <div *ngIf="!loading && ventasListas.length === 0 && ventasEnRuta.length === 0" class="empty-dashboard">
-      <div class="empty-content">
-        <div class="empty-icon">
-          <i class="fas fa-route"></i>
-        </div>
-        <h3>No hay ventas para asignar</h3>
-        <p>No hay ventas pendientes de asignación en este momento.</p>
-        <button (click)="volverAPanel()" class="btn-primary">
-          <i class="fas fa-arrow-left"></i>
-          Volver al Panel de Ventas
-        </button>
-      </div>
-    </div>
   </div>
 </div>

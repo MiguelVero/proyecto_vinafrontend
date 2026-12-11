@@ -1,6 +1,4 @@
-// ============================================
-// SERVICIO DE PERSONALIZACIÓN - VERSIÓN CORREGIDA
-// ============================================
+// src/app/core/services/personalizacion.service.ts
 import { Injectable, inject, signal, computed } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, tap, catchError, of } from 'rxjs';
@@ -21,11 +19,9 @@ export class PersonalizacionService {
   
   private lastUpdate = signal<number>(Date.now());
 
-  // Helper para construir URLs de manera consistente
   private buildLogoUrl(ruta: string | null | undefined): string {
     if (!ruta) return '';
     
-    // Asegurar que la ruta no tenga barras duplicadas
     let cleanRuta = ruta;
     if (cleanRuta.startsWith('/')) {
       cleanRuta = cleanRuta.substring(1);
@@ -114,30 +110,27 @@ export class PersonalizacionService {
 
   updateConfig(config: Partial<EmpresaConfig>): Observable<any> {
     return this.http.put(`${this.apiUrl}/config`, config).pipe(
-      tap(() => this.cargarConfiguracion())
+      tap(() => {
+        // ✅ Forzar recarga después de guardar
+        this.cargarConfiguracion();
+      })
     );
   }
 
-// En personalizacion.service.ts - MODIFICAR uploadLogo
-uploadLogo(file: File, tipo: 'login' | 'navbar'): Observable<any> {
-  const formData = new FormData();
-  formData.append('logo', file);
-  formData.append('tipo', tipo);
+  uploadLogo(file: File, tipo: 'login' | 'navbar'): Observable<any> {
+    const formData = new FormData();
+    formData.append('logo', file);
+    formData.append('tipo', tipo);
 
-  return this.http.post(`${this.apiUrl}/upload-logo`, formData).pipe(
-    tap((response: any) => {
-      console.log('✅ Logo subido, respuesta:', response);
-      
-      // Forzar recarga de configuración
-      this.cargarConfiguracion();
-      
-      // Actualizar lastUpdate para forzar cambio en URLs
-      this.lastUpdate.set(Date.now());
-      
-      console.log('🔄 URL actualizada:', this.logoLoginUrl());
-    })
-  );
-}
+    return this.http.post(`${this.apiUrl}/upload-logo`, formData).pipe(
+      tap((response: any) => {
+        console.log('✅ Logo subido, respuesta:', response);
+        this.cargarConfiguracion();
+        this.lastUpdate.set(Date.now());
+        console.log('🔄 URL actualizada:', this.logoLoginUrl());
+      })
+    );
+  }
 
   getLogoUrl(tipo: 'login' | 'navbar'): string {
     return tipo === 'login' ? this.logoLoginUrl() : this.logoNavbarUrl();

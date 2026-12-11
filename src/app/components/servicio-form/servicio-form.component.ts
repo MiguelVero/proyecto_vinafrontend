@@ -10,7 +10,6 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { forkJoin } from 'rxjs';
 
 import { ProductService } from '../../core/services/producto.service';
 
@@ -62,7 +61,7 @@ import { ProductService } from '../../core/services/producto.service';
           <mat-error *ngIf="servicioForm.get('precio')?.hasError('required')">Precio requerido</mat-error>
         </mat-form-field>
 
-        <!-- Categoría (solo lectura, siempre Bidón) -->
+        <!-- Categoría (solo lectura, pero permitimos selección por si acaso) -->
         <mat-form-field appearance="outline" class="full-width" *ngIf="categorias.length > 0">
           <mat-label>Categoría</mat-label>
           <mat-select formControlName="categoriaId" required>
@@ -93,30 +92,11 @@ import { ProductService } from '../../core/services/producto.service';
     </mat-dialog-actions>
   `,
   styles: [`
-    .dialog-title {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin: 0;
-      padding: 12px 20px;
-      border-bottom: 1px solid #e0e0e0;
-      background-color: #fafafa;
-      font-size: 1.1rem;
-      font-weight: 500;
-    }
+    .dialog-title { display: flex; align-items: center; gap: 8px; margin: 0; padding: 12px 20px; border-bottom: 1px solid #e0e0e0; background-color: #fafafa; font-size: 1.1rem; font-weight: 500; }
     .title-icon { color: #3f51b5; }
     mat-dialog-content { padding: 16px 20px !important; max-height: 68vh !important; }
     .full-width { width: 100%; margin-bottom: 12px; }
-    .stock-info {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      padding: 12px;
-      background: #f5f5f5;
-      border-radius: 8px;
-      margin: 8px 0 16px;
-      border: 1px solid #e0e0e0;
-    }
+    .stock-info { display: flex; align-items: center; gap: 12px; padding: 12px; background: #f5f5f5; border-radius: 8px; margin: 8px 0 16px; border: 1px solid #e0e0e0; }
     .stock-label { font-weight: 600; color: #333; }
     .stock-value { font-weight: 700; color: #2e7d32; }
     .stock-hint { color: #666; font-size: 0.8rem; margin-left: auto; }
@@ -149,7 +129,7 @@ export class ServicioFormComponent implements OnInit {
         nombre: this.data.servicio.nombre || '',
         descripcion: this.data.servicio.descripcion || '',
         precio: this.data.servicio.precio || 0,
-        categoriaId: this.data.servicio.categoriaId || 1 // Bidón por defecto
+        categoriaId: this.data.servicio.categoriaId || 1
       });
     }
   }
@@ -159,7 +139,7 @@ export class ServicioFormComponent implements OnInit {
       nombre: ['', [Validators.required, Validators.minLength(2)]],
       descripcion: ['', [Validators.required, Validators.minLength(3)]],
       precio: ['', [Validators.required, Validators.min(0.01)]],
-      categoriaId: [1, Validators.required] // Siempre Bidón, pero permitimos selección
+      categoriaId: [1, Validators.required]
     });
   }
 
@@ -169,7 +149,6 @@ export class ServicioFormComponent implements OnInit {
       next: (cats) => {
         this.categorias = cats;
         this.isLoading = false;
-        // Si no se ha seleccionado, poner Bidón (id 1)
         if (!this.servicioForm.get('categoriaId')?.value) {
           this.servicioForm.patchValue({ categoriaId: 1 });
         }
@@ -190,14 +169,12 @@ export class ServicioFormComponent implements OnInit {
     this.isLoading = true;
     const formData = this.servicioForm.value;
 
-    // Asegurar que stock no se envíe (o forzar 99999)
-    // Si el backend espera stock, podemos enviarlo, pero como es un servicio, dejamos 99999
     const payload = {
       ...formData,
       stock: 99999,
       stockMinimo: 0,
-      marcaId: 3, // Sin Marca (o el que corresponda)
-      paisOrigenId: 1 // Perú
+      marcaId: 3,
+      paisOrigenId: 1
     };
 
     const request$ = this.isEditMode

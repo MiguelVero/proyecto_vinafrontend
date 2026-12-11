@@ -11,12 +11,13 @@ import { MatSortModule, MatSort } from '@angular/material/sort';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner'; // ✅ AGREGAR ESTA LÍNEA
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+
 import { ProductService } from '../../../core/services/producto.service';
-import { ProductoFormComponent } from '../../../components/producto-form/producto-form.component';
+import { ServicioFormComponent } from '../../../components/servicio-form/servicio-form.component';
 import { ConfirmDialogComponent } from '../../../components/confirm-dialog/confirm-dialog.component';
 import { AuthService } from '../../../core/services/auth.service';
-import { ServicioFormComponent } from '../../../components/servicio-form/servicio-form.component';
+
 @Component({
   selector: 'app-servicio-list',
   standalone: true,
@@ -32,7 +33,7 @@ import { ServicioFormComponent } from '../../../components/servicio-form/servici
     MatFormFieldModule,
     MatInputModule,
     MatTooltipModule,
-    MatProgressSpinnerModule // ✅ AGREGAR ESTA LÍNEA
+    MatProgressSpinnerModule
   ],
   templateUrl: './servicio-list.component.html',
   styleUrls: ['./servicio-list.component.css']
@@ -43,9 +44,9 @@ export class ServicioListComponent implements OnInit {
   private snackBar = inject(MatSnackBar);
   private authService = inject(AuthService);
 
-  // Datos de servicios (actualmente solo el de recarga, pero ampliable)
+  // ✅ Quitamos 'marca' de las columnas
+  displayedColumns: string[] = ['nombre', 'descripcion', 'precio', 'stock', 'categoria', 'acciones'];
   servicios: any[] = [];
-  displayedColumns: string[] = ['nombre', 'descripcion', 'precio', 'stock', 'categoria', 'marca', 'acciones'];
   isLoading = false;
 
   ngOnInit(): void {
@@ -54,11 +55,10 @@ export class ServicioListComponent implements OnInit {
 
   cargarServicios(): void {
     this.isLoading = true;
-    this.productService.getProducts().subscribe({
+    // ✅ Usamos getProductsWithDetails para obtener nombres de categoría
+    this.productService.getProductsWithDetails().subscribe({
       next: (productos) => {
-        // 🔥 Aquí defines qué productos son servicios.
-        // Por ahora, filtramos por id_producto === 5 (Servicio de Recarga de Bidón)
-        // En el futuro, podrías usar un campo booleano 'es_servicio' en la BD.
+        // Filtramos los servicios (id=5 o nombre que contenga 'servicio')
         this.servicios = productos.filter(p => 
           p.id_producto === 5 || 
           p.nombre.toLowerCase().includes('servicio')
@@ -74,58 +74,97 @@ export class ServicioListComponent implements OnInit {
     });
   }
 
-  // Editar servicio (reutiliza el mismo formulario de productos)
- // En el método editarServicio:
-editarServicio(servicio: any): void {
-  if (!this.authService.isAdmin()) {
-    this.mostrarError('Solo los administradores pueden editar servicios');
-    return;
+  // ✅ Nuevo Servicio
+  nuevoServicio(): void {
+    const dialogRef = this.dialog.open(ServicioFormComponent, {
+      width: '600px',
+      maxWidth: '95vw',
+      height: 'auto',
+      maxHeight: '85vh',
+      panelClass: 'servicio-form-dialog',
+      autoFocus: false,
+      data: { servicio: null } // Modo creación
+    });
+
+    dialogRef.afterClosed().subscribe(result => {
+      if (result) {
+        this.cargarServicios();
+        this.mostrarExito('Servicio creado correctamente');
+      }
+    });
   }
 
-  const dialogRef = this.dialog.open(ServicioFormComponent, {
-    width: '600px',
-    maxWidth: '95vw',
-    height: 'auto',
-    maxHeight: '85vh',
-    panelClass: 'servicio-form-dialog',
-    autoFocus: false,
-    data: { servicio }
-  });
-
-  dialogRef.afterClosed().subscribe(result => {
-    if (result) {
-      this.cargarServicios();
-      this.mostrarExito('Servicio actualizado correctamente');
-    }
-  });
-}
-
-  // Eliminar servicio (solo administradores)
-  eliminarServicio(servicio: any): void {
+  // ✅ Editar servicio (usando formulario dedicado)
+  editarServicio(servicio: any): void {
     if (!this.authService.isAdmin()) {
-      this.mostrarError('Solo los administradores pueden eliminar servicios');
+      this.mostrarError('Solo los administradores pueden editar servicios');
+      return;
+    }
+
+    const dialogRef = this.dialog.open(ServicioFormComponent, {
+      width: '600px',
+      maxWidth: '95vw',
+      height: 'auto',
+      maxHeight: '85vh',
+      panelClass: 'servicio-form-dialog',
+      autoFocus: false,
+      data: { servicio }
+    });
+
+    dialogRef.afterClosed().subscribe(result => {
+      if (result) {
+        this.cargarServicios();
+        this.mostrarExito('Servicio actualizado correctamente');
+      }
+    });
+  }
+
+  // ✅ Desactivar servicio (en lugar de eliminar)
+  desactivarServicio(servicio: any): void {
+    if (!this.authService.isAdmin()) {
+      this.mostrarError('Solo los administradores pueden desactivar servicios');
       return;
     }
 
     const dialogRef = this.dialog.open(ConfirmDialogComponent, {
       width: '450px',
       data: {
-        message: `¿Estás seguro de eliminar el servicio "${servicio.nombre}"? Esta acción no se puede deshacer.`
+        message: `¿Estás seguro de desactivar el servicio "${servicio.nombre}"? 
+                  No aparecerá en ventas ni movimientos, pero se mantendrá en el historial.`
       }
     });
 
     dialogRef.afterClosed().subscribe(result => {
       if (result) {
-        this.productService.deleteProduct(servicio.id_producto).subscribe({
+        this.productService.updateProduct(servicio.id_producto, { activo: false }).subscribe({
           next: () => {
             this.cargarServicios();
-            this.mostrarExito('Servicio eliminado correctamente');
+            this.mostrarExito('Servicio desactivado correctamente');
           },
           error: (error) => {
-            console.error('Error eliminando servicio:', error);
-            this.mostrarError('No se pudo eliminar el servicio');
+            console.error('Error desactivando servicio:', error);
+            this.mostrarError('No se pudo desactivar el servicio');
           }
         });
+      }
+    });
+  }
+
+  // ✅ Reactivar servicio
+  reactivarServicio(servicio: any): void {
+    if (!this.authService.isAdmin()) {
+      this.mostrarError('Solo los administradores pueden reactivar servicios');
+      return;
+    }
+
+    this.productService.updateProduct(servicio.id_producto, { activo: true }).subscribe({
+      next: () => {
+        this.cargarServicios();
+        this.mostrarExito('Servicio reactivado correctamente');
+      },
+      error: (error) => {
+        console.error('Error reactivando servicio:', error);
+        this.mostrarError('No se pudo reactivar el servicio');
       }
     });
   }

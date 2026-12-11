@@ -103,20 +103,12 @@
       </mat-menu>
 
       <!-- Rutas -->
-      <button mat-button [matMenuTriggerFor]="rutasMenu" *ngIf="tieneAccesoARutas()">
-        <mat-icon>route</mat-icon>
-        <span class="nav-text">Rutas</span>
-      </button>
-      <mat-menu #rutasMenu="matMenu" class="responsive-menu">
-        <button mat-menu-item *ngIf="tieneAcceso('ventas_asignacion_rutas')" (click)="goToRutas(); closeMenu()">
-          <mat-icon>add_road</mat-icon>
-          Asignación de Rutas
-        </button>
-        <button mat-menu-item *ngIf="tieneAcceso('rutas_asignadas')" (click)="goToRutasAsignadas(); closeMenu()">
-          <mat-icon>map</mat-icon>
-          Mis Rutas
-        </button>
-      </mat-menu>
+     <!-- Rutas -->
+<button mat-button *ngIf="tieneAccesoARutas()" (click)="goToRutasDirecto(); closeMenu()">
+  <mat-icon>route</mat-icon>
+  <span class="nav-text">Rutas</span>
+</button>
+   
 
       <!-- Entregas (Repartidor) -->
       <button mat-button [matMenuTriggerFor]="entregasMenu" *ngIf="tieneAccesoAEntregas()">

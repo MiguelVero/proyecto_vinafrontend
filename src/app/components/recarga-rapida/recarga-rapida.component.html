@@ -86,7 +86,7 @@
         <div>
           <strong>💡 ¿Cómo funciona?</strong>
           <p>El cliente trae su bidón vacío (de cualquier marca) y lo llenamos con agua purificada. 
-             <strong>Costo: S/ 3.00 por bidón</strong></p>
+             <strong>Costo: S/ {{ productoSeleccionado?.precio || 2.00 }} por bidón</strong></p>
         </div>
       </div>
       
@@ -215,7 +215,7 @@
         </div>
         <div class="resumen-item">
           <span class="label">Precio unitario:</span>
-          <span class="value">S/ 3.00</span>
+          <span class="value">S/ {{ productoSeleccionado?.precio || 2.00 }}</span>
         </div>
         <div class="resumen-item">
           <span class="label">Total:</span>

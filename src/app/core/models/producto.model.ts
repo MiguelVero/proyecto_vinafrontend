@@ -11,9 +11,10 @@ export interface Product {
   categoriaNombre?: string;
   marcaNombre?: string;
   paisOrigenNombre?: string;
-  
-   // 🔹 Agrega esta línea (opcional)
   imagen?: string;
+  // ✅ NUEVO: Campo activo
+  activo?: boolean; // true = activo, false = inactivo
+  tiene_receta?: boolean; // ✅ NUEVO CAMPO
 }
 
 export interface Country {

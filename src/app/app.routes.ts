@@ -74,9 +74,6 @@ export const routes: Routes = [
 
 
 
-
-
-
   // Módulo de Ventas
   {
     path: 'ventas/nueva',

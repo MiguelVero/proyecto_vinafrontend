@@ -127,6 +127,13 @@
         <i class="fas" [ngClass]="mostrarEstadisticas ? 'fa-eye-slash' : 'fa-chart-bar'"></i>
         {{ mostrarEstadisticas ? 'Ocultar' : 'Mostrar' }} Estadísticas
       </button>
+    <!-- ✅ NUEVO: Toggle filtro avanzado -->
+      <button (click)="toggleFiltroAvanzado()" 
+              class="btn-toggle"
+              *ngIf="authService.isAdmin()">
+        <i class="fas" [ngClass]="mostrarFiltroAvanzado ? 'fa-filter' : 'fa-sliders-h'"></i>
+        {{ mostrarFiltroAvanzado ? 'Ocultar' : 'Filtro' }} Avanzado
+      </button>
     </div>
   </div>
 
@@ -189,19 +196,11 @@
 </div>
 
 <!-- Nueva sección: Filtro avanzado de rango de fechas -->
-<div class="filtro-avanzado-container" *ngIf="authService.isAdmin()">
+<div class="filtro-avanzado-container" *ngIf="authService.isAdmin() && mostrarFiltroAvanzado">
   <div class="filtro-avanzado-header">
     <i class="fas fa-calendar-alt"></i>
     <span class="filtro-avanzado-title">Filtro Avanzado por Rango</span>
     <small class="filtro-avanzado-desc">Selecciona un período de tiempo específico</small>
-    
-    <!-- Mostrar rango aplicado actualmente -->
-    <div class="rango-aplicado-info" *ngIf="rangoAplicado.inicio && rangoAplicado.fin">
-      <small>
-        <i class="fas fa-check-circle text-success"></i>
-       Rango aplicado: {{ fechaService.formatFechaTabla(rangoAplicado.inicio) }} - {{ fechaService.formatFechaTabla(rangoAplicado.fin) }}
-      </small>
-    </div>
   </div>
   
   <div class="filtro-avanzado-body">
@@ -561,49 +560,54 @@
       </div>
     </div>
 
-    <!-- Paginación -->
-    <div class="pagination" *ngIf="totalPages > 1">
-      <div class="pagination-info">
-        <span>Página {{ currentPage }} de {{ totalPages }}</span>
-        <small>({{ totalItems }} ventas en total)</small>
-      </div>
-      
-      <div class="pagination-controls">
-        <button 
-          (click)="cambiarPagina(currentPage - 1)" 
-          [disabled]="currentPage === 1"
-          class="page-btn prev-btn">
-          <i class="fas fa-chevron-left"></i> Anterior
-        </button>
-        
-        <div class="page-numbers">
-          <button *ngFor="let page of paginas" 
-                  (click)="cambiarPagina(page)"
-                  [class.active]="page === currentPage"
-                  class="page-number">
-            {{ page }}
-          </button>
-        </div>
-        
-        <button 
-          (click)="cambiarPagina(currentPage + 1)" 
-          [disabled]="currentPage === totalPages"
-          class="page-btn next-btn">
-          Siguiente <i class="fas fa-chevron-right"></i>
-        </button>
-      </div>
-      
-      <div class="items-per-page">
-        <label>Mostrar:</label>
-        <select [(ngModel)]="itemsPerPage" (change)="cambiarItemsPorPagina()" class="items-select">
-          <option [value]="10">10</option>
-          <option [value]="25">25</option>
-          <option [value]="50">50</option>
-          <option [value]="100">100</option>
-        </select>
-        <span>por página</span>
-      </div>
+  <!-- Paginación -->
+<!-- panel-ventas.component.html -->
+
+<!-- panel-ventas.component.html -->
+
+<!-- Paginación - Se oculta si solo hay 1 página -->
+<div class="pagination" *ngIf="totalPages > 1">
+  <div class="pagination-info">
+    <span>Página {{ currentPage }} de {{ totalPages }}</span>
+    <small>({{ totalItems }} ventas en total)</small>
+  </div>
+  
+  <div class="pagination-controls">
+    <!-- Botón Anterior -->
+    <button (click)="saltarPaginas(-5)" [disabled]="currentPage <= 1" class="page-btn prev-btn">
+      <i class="fas fa-chevron-left"></i> Anterior
+    </button>
+    
+    <!-- Números de página -->
+    <div class="page-numbers">
+      <button *ngFor="let page of paginas" 
+              (click)="cambiarPagina(page)"
+              [class.active]="page === currentPage"
+              class="page-number">
+        {{ page }}
+      </button>
     </div>
+    
+    <!-- Botón Siguiente -->
+    <button (click)="saltarPaginas(5)" [disabled]="currentPage >= totalPages" class="page-btn next-btn">
+      Siguiente <i class="fas fa-chevron-right"></i>
+    </button>
+  </div>
+</div>
+
+<!-- ✅ SELECTOR DE ITEMS POR PÁGINA - SIEMPRE VISIBLE -->
+<div class="items-per-page-container">
+  <div class="items-per-page">
+    <label>Mostrar:</label>
+    <select [(ngModel)]="itemsPerPage" (change)="cambiarItemsPorPagina()" class="items-select">
+      <option [value]="10">10</option>
+      <option [value]="25">25</option>
+      <option [value]="50">50</option>
+      <option [value]="100">100</option>
+    </select>
+    <span>por página</span>
+  </div>
+</div>
   </div>
 
   <!-- Sin resultados -->

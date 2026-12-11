@@ -1,21 +1,23 @@
 // src/app/core/models/lote.model.ts
+// src/app/core/models/lote.model.ts
 export interface Lote {
   id_lote: number;
   id_producto: number;
   numero_lote: string;
-  fecha_caducidad: string; // formato 'YYYY-MM-DD'
+  fecha_caducidad: string;
   cantidad_inicial: number;
   cantidad_actual: number;
   fecha_creacion: string;
-  activo: boolean;
+  // ✅ CAMBIO AQUÍ: Aceptar booleano o número
+  activo: boolean | number; 
 
-  // Datos opcionales del producto (JOIN)
   producto?: {
     nombre: string;
     descripcion?: string;
     precio?: number;
-     marca?: string;        // ✅ AGREGAR
-    categoria?: string;     // ✅ AGREGAR
+    marca?: string;
+    categoria?: string;
+    activo?: boolean | number; 
   };
 }
 

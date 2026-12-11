@@ -18,7 +18,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { DetalleLoteModalComponent } from '../../../components/detalle-lote-modal/detalle-lote-modal.component';
 import { AuthService } from '../../../core/services/auth.service';
-
+import Swal from 'sweetalert2'; // ✅ IMPORTANTE
 @Component({
   selector: 'app-lote-list',
   templateUrl: './lote-list.component.html',
@@ -59,7 +59,10 @@ export class LoteListComponent implements OnInit, AfterViewInit {
     caducidad: [],
     searchTerm: ''
   };
-
+    // Agregar esta propiedad
+    get Math() {
+      return Math;
+    }
   @ViewChild(MatPaginator) paginator!: MatPaginator;
   @ViewChild(MatSort) sort!: MatSort;
 
@@ -105,69 +108,78 @@ export class LoteListComponent implements OnInit, AfterViewInit {
     });
   }
 
-  // ============================================
-  // 🔍 FILTRO PRINCIPAL
-  // ============================================
-  private filtrarLotes() {
-    return (data: Lote, filter: string): boolean => {
-      if (!filter) return true;
+// ============================================
+// 🔍 FILTRO PRINCIPAL (CORREGIDO)
+// ============================================
+private filtrarLotes() {
+  return (data: Lote, filter: string): boolean => {
+    if (!filter) return true;
 
-      try {
-        const filtros = JSON.parse(filter);
+    try {
+      const filtros = JSON.parse(filter);
 
-        // 1. Filtro por estado (activo/inactivo/todos)
-        if (filtros.estado && filtros.estado !== 'todos') {
-          if (filtros.estado === 'activos' && !data.activo) return false;
-          if (filtros.estado === 'inactivos' && data.activo) return false;
-        }
-
-        // 2. Filtro por término de búsqueda
-        if (filtros.searchTerm) {
-          const term = filtros.searchTerm.toLowerCase();
-          const productoNombre = data.producto?.nombre?.toLowerCase() || '';
-          const numeroLote = data.numero_lote?.toLowerCase() || '';
-
-          if (!productoNombre.includes(term) && !numeroLote.includes(term)) {
-            return false;
-          }
-        }
-
-        // 3. Filtro por estado de stock
-        if (filtros.stock && filtros.stock.length > 0) {
-          const stockClass = this.getStockClass(data);
-          let coincideStock = false;
-
-          filtros.stock.forEach((filtro: string) => {
-            if (filtro === 'normal' && stockClass === 'stock-normal') coincideStock = true;
-            if (filtro === 'bajo' && (stockClass === 'stock-bajo' || stockClass === 'stock-medio')) coincideStock = true;
-            if (filtro === 'agotado' && stockClass === 'stock-agotado') coincideStock = true;
-          });
-
-          if (!coincideStock) return false;
-        }
-
-        // 4. Filtro por estado de caducidad
-        if (filtros.caducidad && filtros.caducidad.length > 0) {
-          const dias = this.calcularDiasParaCaducar(data.fecha_caducidad);
-          let coincideCaducidad = false;
-
-          filtros.caducidad.forEach((filtro: string) => {
-            if (filtro === 'normal' && dias > 30) coincideCaducidad = true;
-            if (filtro === 'proxima' && dias >= 0 && dias <= 30) coincideCaducidad = true;
-            if (filtro === 'critica' && dias >= 0 && dias <= 7) coincideCaducidad = true;
-            if (filtro === 'caducado' && dias < 0) coincideCaducidad = true;
-          });
-
-          if (!coincideCaducidad) return false;
-        }
-
-        return true;
-      } catch (e) {
-        console.error('Error al filtrar:', e);
-        return true;
+      // 1. Filtro por estado (activo/inactivo/todos) - SIEMPRE SE APLICA
+      if (filtros.estado && filtros.estado !== 'todos') {
+        if (filtros.estado === 'activos' && !data.activo) return false;
+        if (filtros.estado === 'inactivos' && data.activo) return false;
       }
-    };
-  }
+
+      // 2. Filtro por término de búsqueda - SIEMPRE SE APLICA
+      if (filtros.searchTerm) {
+        const term = filtros.searchTerm.toLowerCase();
+        const productoNombre = data.producto?.nombre?.toLowerCase() || '';
+        const numeroLote = data.numero_lote?.toLowerCase() || '';
+        if (!productoNombre.includes(term) && !numeroLote.includes(term)) {
+          return false;
+        }
+      }
+
+      // ✅ CORRECCIÓN CLAVE:
+      // Si el usuario selecciona filtros avanzados (stock o caducidad),
+      // SOLO debemos mostrar lotes ACTIVOS. Un lote inactivo no debería
+      // aparecer en resultados de stock bajo/normal, etc.
+      const tieneFiltrosAvanzados = (filtros.stock && filtros.stock.length > 0) || 
+                                    (filtros.caducidad && filtros.caducidad.length > 0);
+
+      if (tieneFiltrosAvanzados && !data.activo) {
+        return false; // Ignoramos lotes inactivos si hay filtros avanzados
+      }
+
+      // 3. Filtro por estado de stock (Solo para activos, ya validado arriba)
+      if (filtros.stock && filtros.stock.length > 0) {
+        const stockClass = this.getStockClass(data);
+        let coincideStock = false;
+        filtros.stock.forEach((filtro: string) => {
+          if (filtro === 'normal' && stockClass === 'stock-normal') coincideStock = true;
+          if (filtro === 'bajo' && (stockClass === 'stock-bajo' || stockClass === 'stock-medio')) coincideStock = true;
+          if (filtro === 'agotado' && stockClass === 'stock-agotado') coincideStock = true;
+        });
+        if (!coincideStock) return false;
+      }
+
+      // 4. Filtro por estado de caducidad (Solo para activos)
+      if (filtros.caducidad && filtros.caducidad.length > 0) {
+        const dias = this.calcularDiasParaCaducar(data.fecha_caducidad);
+        let coincideCaducidad = false;
+
+        filtros.caducidad.forEach((filtro: string) => {
+          if (filtro === 'normal' && dias > 90) coincideCaducidad = true;
+          if (filtro === 'advertencia' && dias > 30 && dias <= 90) coincideCaducidad = true;
+          if (filtro === 'proxima' && dias >= 0 && dias <= 30) coincideCaducidad = true;
+          if (filtro === 'critica' && dias >= 0 && dias <= 7) coincideCaducidad = true;
+          if (filtro === 'caducado' && dias < 0) coincideCaducidad = true;
+        });
+
+        if (!coincideCaducidad) return false;
+      }
+
+      return true;
+    } catch (e) {
+      console.error('Error al filtrar:', e);
+      return true;
+    }
+  };
+}
 
   // ============================================
   // 🔄 MÉTODOS DE FILTRO
@@ -232,21 +244,37 @@ export class LoteListComponent implements OnInit, AfterViewInit {
   // ============================================
   // 📊 MÉTODOS HELPER
   // ============================================
-  calcularDiasParaCaducar(fechaCaducidad: string): number {
-    const hoy = new Date();
-    const caducidad = new Date(fechaCaducidad);
-    const diffTime = caducidad.getTime() - hoy.getTime();
-    return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+// ✅ MODIFICAR: calcularDiasParaCaducar
+calcularDiasParaCaducar(fechaCaducidad: string): number {
+  // Obtener fecha de caducidad sin zona horaria
+  const caducidad = this.obtenerFechaLocal(fechaCaducidad);
+  
+  // Obtener fecha actual sin hora (solo fecha)
+  const hoy = new Date();
+  hoy.setHours(0, 0, 0, 0);
+  
+  // Calcular diferencia en días (tiempo absoluto)
+  const diffTime = caducidad.getTime() - hoy.getTime();
+  const diffDays = diffTime / (1000 * 60 * 60 * 24);
+  
+  // ✅ Redondear correctamente
+  if (diffDays < 0) {
+    // Para días negativos: redondear hacia abajo (más negativo)
+    return Math.floor(diffDays);
   }
+  // Para días positivos: redondear hacia arriba
+  return Math.ceil(diffDays);
+}
 
-  getDiasClass(fechaCaducidad: string): string {
-    const dias = this.calcularDiasParaCaducar(fechaCaducidad);
-    if (dias < 0) return 'caducado';
-    if (dias <= 7) return 'caducidad-critica';
-    if (dias <= 30) return 'caducidad-proxima';
-    if (dias <= 90) return 'caducidad-advertencia';
-    return 'caducidad-normal';
-  }
+// ✅ MODIFICAR: getDiasClass (para que coincida con los filtros)
+getDiasClass(fechaCaducidad: string): string {
+  const dias = this.calcularDiasParaCaducar(fechaCaducidad);
+  if (dias < 0) return 'caducado';
+  if (dias <= 7) return 'caducidad-critica';
+  if (dias <= 30) return 'caducidad-proxima';
+  if (dias <= 90) return 'caducidad-advertencia'; // <-- Asegúrate de que este valor exista en tu CSS
+  return 'caducidad-normal';
+}
 
   getStockClass(lote: Lote): string {
     const porcentaje = (lote.cantidad_actual / lote.cantidad_inicial) * 100;
@@ -268,14 +296,15 @@ export class LoteListComponent implements OnInit, AfterViewInit {
     return 'Normal';
   }
 
-  getCaducidadText(fechaCaducidad: string): string {
-    const dias = this.calcularDiasParaCaducar(fechaCaducidad);
-    if (dias < 0) return 'Caducado';
-    if (dias <= 7) return 'Crítica';
-    if (dias <= 30) return 'Próxima';
-    if (dias <= 90) return 'Advertencia';
-    return 'Normal';
-  }
+// ✅ MODIFICAR: getCaducidadText
+getCaducidadText(fechaCaducidad: string): string {
+  const dias = this.calcularDiasParaCaducar(fechaCaducidad);
+  if (dias < 0) return 'Caducado';
+  if (dias <= 7) return 'Crítica';
+  if (dias <= 30) return 'Próxima';
+  if (dias <= 90) return 'Advertencia';
+  return 'Normal';
+}
 
   getStockIcon(lote: Lote): string {
     const porcentaje = this.getPorcentajeStock(lote);
@@ -285,18 +314,21 @@ export class LoteListComponent implements OnInit, AfterViewInit {
     return 'check_circle';
   }
 
-  getCaducidadIcon(fechaCaducidad: string): string {
-    const dias = this.calcularDiasParaCaducar(fechaCaducidad);
-    if (dias < 0) return 'error';
-    if (dias <= 7) return 'warning';
-    if (dias <= 30) return 'schedule';
-    return 'event_available';
-  }
+// ✅ MODIFICAR: getCaducidadIcon
+getCaducidadIcon(fechaCaducidad: string): string {
+  const dias = this.calcularDiasParaCaducar(fechaCaducidad);
+  if (dias < 0) return 'error';
+  if (dias <= 7) return 'warning';
+  if (dias <= 30) return 'schedule';
+  return 'event_available';
+}
 
-  isLoteCaducado(fechaCaducidad: string): boolean {
-    const dias = this.calcularDiasParaCaducar(fechaCaducidad);
-    return dias < 0;
-  }
+// ✅ MODIFICAR: isLoteCaducado
+isLoteCaducado(fechaCaducidad: string): boolean {
+  const dias = this.calcularDiasParaCaducar(fechaCaducidad);
+  return dias < 0;
+}
+
 
   getLotesActivos(): Lote[] {
     return this.dataSource.data.filter(lote => lote.activo);
@@ -344,63 +376,50 @@ export class LoteListComponent implements OnInit, AfterViewInit {
     });
   }
 
-  desactivarLote(lote: Lote): void {
+desactivarLote(lote: Lote): void {
     const esCaducado = this.isLoteCaducado(lote.fecha_caducidad);
     const esAgotado = lote.cantidad_actual === 0;
     
-    let mensaje = '';
     let titulo = '⚠️ Desactivar Lote';
+    let mensaje = `¿Estás seguro de desactivar el lote <strong>${lote.numero_lote}</strong>?`;
     
     if (esCaducado) {
       titulo = '⚠️ Desactivar Lote Caducado';
-      mensaje = `
-        <p>El lote <strong>${lote.numero_lote}</strong> está <strong style="color: #d32f2f;">CADUCADO</strong>.</p>
-        <p>Stock actual: <strong>${lote.cantidad_actual}</strong> unidades</p>
-        <br>
-        <p><strong>¿Estás seguro de desactivar este lote?</strong></p>
-        <p style="color: #d32f2f; font-size: 0.9rem;">
-          ⚠️ El stock de este lote se eliminará del inventario y no podrá ser utilizado.
-        </p>
-      `;
+      mensaje += `<br><br><span style="color: #d32f2f;">El stock de este lote se eliminará del inventario y no podrá ser utilizado.</span>`;
     } else if (esAgotado) {
       titulo = '⚠️ Desactivar Lote Agotado';
-      mensaje = `
-        <p>El lote <strong>${lote.numero_lote}</strong> está <strong style="color: #f57c00;">AGOTADO</strong>.</p>
-        <br>
-        <p><strong>¿Estás seguro de desactivar este lote?</strong></p>
-        <p style="color: #f57c00; font-size: 0.9rem;">
-          ⚠️ El lote no tiene stock disponible y será ocultado del sistema.
-        </p>
-      `;
+      mensaje += `<br><br><span style="color: #f57c00;">El lote no tiene stock disponible y será ocultado del sistema.</span>`;
     }
     
-    const dialogRef = this.dialog.open(ConfirmDialogComponent, {
-      width: '450px',
-      data: {
-        title: titulo,
-        message: mensaje,
-        confirmText: 'Sí, Desactivar',
-        cancelText: 'Cancelar',
-        confirmColor: 'warn',
-        icon: 'warning',
-        showIcon: true
-      }
-    });
-
-    dialogRef.afterClosed().subscribe(result => {
-      if (result) {
+    Swal.fire({
+      title: titulo,
+      html: mensaje,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Sí, Desactivar',
+      cancelButtonText: 'Cancelar',
+      confirmButtonColor: '#f57c00',
+      cancelButtonColor: '#6c757d',
+      backdrop: 'rgba(0,0,0,0.4)'
+    }).then((result) => {
+      if (result.isConfirmed) {
         this.loteService.updateLote(lote.id_lote, { activo: false }).subscribe({
           next: () => {
-            this.showSuccess(esCaducado 
-              ? '✅ Lote caducado desactivado correctamente' 
-              : '✅ Lote desactivado correctamente'
-            );
+            Swal.fire({
+              title: '✅ Desactivado',
+              text: esCaducado ? 'Lote caducado desactivado correctamente.' : 'Lote desactivado correctamente.',
+              icon: 'success',
+              timer: 2000,
+              showConfirmButton: false,
+              timerProgressBar: true,
+              toast: true,
+              position: 'top-end'
+            });
             this.loadLotes();
             window.dispatchEvent(new CustomEvent('inventario-actualizado'));
           },
           error: (err) => {
-            console.error('Error al desactivar lote:', err);
-            this.showError('Error al desactivar lote');
+            Swal.fire({ title: '❌ Error', text: 'No se pudo desactivar el lote.', icon: 'error' });
           }
         });
       }
@@ -410,43 +429,80 @@ export class LoteListComponent implements OnInit, AfterViewInit {
 // ============================================
 // 🔄 REACTIVAR LOTE
 // ============================================
+
+// src/app/features/pages/lote-list/lote-list.component.ts
+
 reactivarLote(lote: Lote): void {
   const esCaducado = this.isLoteCaducado(lote.fecha_caducidad);
-  const dias = this.calcularDiasParaCaducar(lote.fecha_caducidad);
   
-  let mensaje = `
-    <p>El lote <strong>${lote.numero_lote}</strong> está <strong style="color: #d32f2f;">CADUCADO</strong>.</p>
-    <p><strong>Producto:</strong> ${lote.producto?.nombre}</p>
-    <p><strong>Stock actual:</strong> <span style="color: #d32f2f; font-weight: bold;">${lote.cantidad_actual}</span> unidades</p>
-    <p>Caducó hace <strong>${Math.abs(dias)}</strong> días.</p>
-    <br>
-    <p style="color: #f57c00; font-size: 0.9rem;">
-      ⚠️ Este lote está caducado. Reactivarlo permitiría vender producto vencido.
-    </p>
-    <p style="color: #2e7d32; font-size: 0.9rem;">
-      💡 Alternativa: Puedes <strong>vaciar el stock</strong> (crea un egreso) y luego eliminar el lote.
-    </p>
-  `;
-  
-  const dialogRef = this.dialog.open(ConfirmDialogComponent, {
-    width: '500px',
-    data: {
-      title: '⚠️ Lote Caducado',
-      message: mensaje,
-      confirmText: 'Reactivar (No recomendado)',
-      cancelText: 'Cancelar',
-      confirmColor: 'warn',
-      icon: 'warning',
-      showIcon: true
-    }
-  });
+  // ✅ SOLUCIÓN: Formatear la fecha manualmente para evitar desfase de zona horaria
+  const fechaObj = this.obtenerFechaLocal(lote.fecha_caducidad);
+  const dia = fechaObj.getDate().toString().padStart(2, '0');
+  const mes = (fechaObj.getMonth() + 1).toString().padStart(2, '0');
+  const anio = fechaObj.getFullYear();
+  const fechaFormateada = `${dia}/${mes}/${anio}`;
 
-  dialogRef.afterClosed().subscribe(result => {
-    if (result) {
-      this.confirmarReactivacion(lote);
+  let mensajeHtml = `
+    <p>¿Estás seguro de REACTIVAR el lote <strong>${lote.numero_lote}</strong>?</p>
+    <p><strong>Producto:</strong> ${lote.producto?.nombre}</p>
+    <p><strong>Stock actual:</strong> ${lote.cantidad_actual} unidades</p>
+  `;
+
+  if (esCaducado) {
+    mensajeHtml += `
+      <br>
+      <p style="color: #d32f2f; font-size: 0.9rem; font-weight: bold;">
+        ⚠️ ¡CUIDADO! Este lote está CADUCADO.
+      </p>
+      <p style="color: #d32f2f; font-size: 0.9rem;">
+        Reactivarlo permitiría vender producto vencido.
+      </p>
+    `;
+  } else {
+    // ✅ Usamos la fecha formateada correctamente
+    mensajeHtml += `
+      <br>
+      <p style="color: #2e7d32; font-size: 0.9rem;">
+        ✅ El lote se encuentra vigente (vence el ${fechaFormateada}).
+      </p>
+    `;
+  }
+
+  Swal.fire({
+    title: esCaducado ? '⚠️ Reactivar Lote Caducado' : '🔄 Reactivar Lote',
+    html: mensajeHtml,
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonText: 'Sí, Reactivar',
+    cancelButtonText: 'Cancelar',
+    confirmButtonColor: esCaducado ? '#d33' : '#3085d6',
+    cancelButtonColor: '#6c757d',
+    backdrop: 'rgba(0,0,0,0.4)'
+  }).then((result) => {
+    if (result.isConfirmed) {
+      this.loteService.reactivarLote(lote.id_lote).subscribe({
+        next: () => {
+          Swal.fire({
+            title: '✅ Reactivado',
+            text: 'Lote reactivado correctamente.',
+            icon: 'success',
+            timer: 2000,
+            showConfirmButton: false,
+            timerProgressBar: true,
+            toast: true,
+            position: 'top-end'
+          });
+          this.loadLotes();
+          window.dispatchEvent(new CustomEvent('inventario-actualizado'));
+        },
+        error: (err) => {
+          Swal.fire({ title: '❌ Error', text: 'No se pudo reactivar el lote.', icon: 'error' });
+        }
+      });
     }
   });
 }
+
 
 confirmarReactivacion(lote: Lote): void {
   const dialogRef = this.dialog.open(ConfirmDialogComponent, {
@@ -491,46 +547,55 @@ confirmarReactivacion(lote: Lote): void {
 // 📥 ELIMINAR LOTE (solo si está inactivo y sin stock)
 // ============================================
 eliminarLote(lote: Lote): void {
-  const dialogRef = this.dialog.open(ConfirmDialogComponent, {
-    width: '450px',
-    data: {
-      title: '🗑️ Eliminar Lote',
-      message: `
-        <p>¿Estás seguro de ELIMINAR el lote <strong>${lote.numero_lote}</strong>?</p>
+    Swal.fire({
+      title: '🗑️ Archivar Lote',
+      html: `
+        <p>¿Estás seguro de ARCHIVAR el lote <strong>${lote.numero_lote}</strong>?</p>
         <p><strong>Producto:</strong> ${lote.producto?.nombre}</p>
         <p><strong>Stock:</strong> ${lote.cantidad_actual} unidades</p>
         <br>
         <p style="color: #d32f2f; font-size: 0.9rem;">
-          ⚠️ Esta acción no se puede deshacer. El lote será eliminado permanentemente.
-        </p>
-        <p style="color: #f57c00; font-size: 0.9rem;">
-          ℹ️ Solo se pueden eliminar lotes inactivos y sin stock.
+          ⚠️ El lote desaparecerá de la vista, pero se mantendrá en el historial de auditoría.
         </p>
       `,
-      confirmText: 'Sí, Eliminar',
-      cancelText: 'Cancelar',
-      confirmColor: 'warn',
-      icon: 'delete',
-      showIcon: true
-    }
-  });
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Sí, Archivar',
+      cancelButtonText: 'Cancelar',
+      confirmButtonColor: '#d33',
+      cancelButtonColor: '#6c757d',
+      backdrop: 'rgba(0,0,0,0.4)'
+    }).then((result) => {
+      if (result.isConfirmed) {
+        this.loteService.deleteLote(lote.id_lote).subscribe({
+          next: () => {
+            Swal.fire({
+              title: '✅ Lote archivado',
+              text: 'El lote ha sido ocultado del inventario correctamente.',
+              icon: 'success',
+              timer: 2000,
+              showConfirmButton: false,
+              timerProgressBar: true,
+              toast: true,
+              position: 'top-end'
+            });
+            this.loadLotes();
+            window.dispatchEvent(new CustomEvent('inventario-actualizado'));
+          },
+          error: (err) => {
+            Swal.fire({
+              title: '❌ Error',
+              text: err.error?.message || 'No se pudo archivar el lote.',
+              icon: 'error',
+              confirmButtonText: 'Entendido',
+              confirmButtonColor: '#dc3545'
+            });
+          }
+        });
+      }
+    });
+  }
 
-  dialogRef.afterClosed().subscribe(result => {
-    if (result) {
-      this.loteService.deleteLote(lote.id_lote).subscribe({
-        next: () => {
-          this.showSuccess('✅ Lote eliminado correctamente');
-          this.loadLotes();
-          window.dispatchEvent(new CustomEvent('inventario-actualizado'));
-        },
-        error: (err) => {
-          console.error('Error al eliminar lote:', err);
-          this.showError('Error al eliminar lote: ' + (err.error?.message || err.message));
-        }
-      });
-    }
-  });
-}
 
 
   recargarDatos(): void {
@@ -564,49 +629,65 @@ eliminarLote(lote: Lote): void {
 // 🗑️ VACIAR STOCK DEL LOTE (CORREGIDO)
 // ============================================
 vaciarStockLote(lote: Lote): void {
-  const dialogRef = this.dialog.open(ConfirmDialogComponent, {
-    width: '450px',
-    data: {
+    Swal.fire({
       title: '🗑️ Vaciar Stock del Lote',
-      message: `
+      html: `
         <p>¿Estás seguro de VACIAR el stock del lote <strong>${lote.numero_lote}</strong>?</p>
         <p><strong>Producto:</strong> ${lote.producto?.nombre}</p>
         <p><strong>Stock a vaciar:</strong> <span style="color: #d32f2f; font-weight: bold;">${lote.cantidad_actual}</span> unidades</p>
         <br>
-        <p style="color: #d32f2f; font-size: 0.9rem;">
-          ⚠️ El stock se eliminará del inventario y del lote.
-        </p>
-        <p style="color: #f57c00; font-size: 0.9rem;">
-          💡 Esto creará un movimiento de egreso en el historial.
-        </p>
-        <p style="color: #2e7d32; font-size: 0.9rem; background: #e8f5e9; padding: 8px; border-radius: 4px;">
-          ℹ️ El stock del producto NO se verá afectado porque el lote está inactivo.
-        </p>
+        <p style="color: #d32f2f; font-size: 0.9rem;">⚠️ El stock se eliminará del inventario.</p>
+        <p style="color: #f57c00; font-size: 0.9rem;">💡 Esto creará un movimiento de egreso en el historial.</p>
       `,
-      confirmText: 'Sí, Vaciar Stock',
-      cancelText: 'Cancelar',
-      confirmColor: 'warn',
       icon: 'warning',
-      showIcon: true
-    }
-  });
-
-  dialogRef.afterClosed().subscribe(result => {
-    if (result) {
-      // ✅ USAR EL MÉTODO ESPECÍFICO vaciarStockLote en lugar de updateLote
-      this.loteService.vaciarStockLote(lote.id_lote).subscribe({
-        next: (response) => {
-          this.showSuccess(`✅ Stock del lote ${lote.numero_lote} vaciado correctamente (${response.cantidad_eliminada} unidades)`);
-          this.loadLotes();
-          window.dispatchEvent(new CustomEvent('inventario-actualizado'));
-        },
-        error: (err) => {
-          console.error('Error al vaciar stock:', err);
-          this.showError('Error al vaciar stock del lote');
-        }
-      });
-    }
-  });
+      showCancelButton: true,
+      confirmButtonText: 'Sí, Vaciar Stock',
+      cancelButtonText: 'Cancelar',
+      confirmButtonColor: '#f57c00',
+      cancelButtonColor: '#6c757d',
+      backdrop: 'rgba(0,0,0,0.4)'
+    }).then((result) => {
+      if (result.isConfirmed) {
+        this.loteService.vaciarStockLote(lote.id_lote).subscribe({
+          next: (response) => {
+            Swal.fire({
+              title: '✅ Stock Vaciado',
+              text: `Se eliminaron ${response.cantidad_eliminada} unidades del lote.`,
+              icon: 'success',
+              timer: 2000,
+              showConfirmButton: false,
+              timerProgressBar: true,
+              toast: true,
+              position: 'top-end'
+            });
+            this.loadLotes();
+            window.dispatchEvent(new CustomEvent('inventario-actualizado'));
+          },
+          error: (err) => {
+            Swal.fire({ title: '❌ Error', text: 'No se pudo vaciar el stock.', icon: 'error' });
+          }
+        });
+      }
+    });
+  }
+// ✅ NUEVO: Función para obtener fecha sin zona horaria
+private obtenerFechaLocal(fechaStr: string): Date {
+  // Si la fecha viene como 'YYYY-MM-DD', crear Date local sin zona horaria
+  if (fechaStr.includes('T')) {
+    // Si viene con hora, tomar solo la fecha
+    fechaStr = fechaStr.split('T')[0];
+  }
+  
+  // Crear fecha usando el constructor con partes (evita problemas de zona horaria)
+  const partes = fechaStr.split('-');
+  if (partes.length === 3) {
+    const año = parseInt(partes[0]);
+    const mes = parseInt(partes[1]) - 1; // Meses en JS son 0-11
+    const dia = parseInt(partes[2]);
+    return new Date(año, mes, dia);
+  }
+  
+  // Fallback: intentar con Date.parse
+  return new Date(fechaStr);
 }
-
 }

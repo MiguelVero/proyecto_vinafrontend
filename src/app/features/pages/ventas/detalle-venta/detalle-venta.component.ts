@@ -6,6 +6,7 @@ import { VentasService, Venta } from '../../../../core/services/ventas.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import { FechaService } from '../../../../core/services/fecha.service';
 import { ComprobanteService } from '../../../../core/services/comprobante.service';
+import { PersonalizacionService } from '../../../../core/services/personalizacion.service';
 
 @Component({
   selector: 'app-detalle-venta',
@@ -19,6 +20,7 @@ export class DetalleVentaComponent implements OnInit {
   private authService = inject(AuthService);
   public fechaService = inject(FechaService);
   private comprobanteService = inject(ComprobanteService);
+  private personalizacionService = inject(PersonalizacionService); // ✅ AGREGADO
   private route = inject(ActivatedRoute);
   public router = inject(Router);
 
@@ -110,10 +112,13 @@ export class DetalleVentaComponent implements OnInit {
   /**
    * Imprime el comprobante - Genera PDF con jsPDF
    */
-  imprimirComprobante() {
+  async imprimirComprobante() {
     if (!this.venta) return;
     
     try {
+      // ✅ Forzar recarga de configuración antes de generar PDF
+      await this.personalizacionService.cargarConfiguracion();
+      
       const doc = this.comprobanteService.generarPDFVenta(this.venta, this.venta.detalles || []);
       this.comprobanteService.guardarPDF(doc, `Boleta-Electronica-Venta-${this.venta.id_venta}`);
     } catch (error) {
@@ -122,71 +127,70 @@ export class DetalleVentaComponent implements OnInit {
     }
   }
 
-// src/app/features/pages/ventas/detalle-venta/detalle-venta.component.ts
-
-/**
- * Descarga el comprobante como imagen
- */
-async descargarComprobanteComoImagen() {
-  if (!this.venta) return;
-  
-  this.descargando = true;
-  try {
-    // 1. Generar el HTML del comprobante
-    const htmlContent = this.generarHTMLComprobante();
+  /**
+   * Descarga el comprobante como imagen
+   */
+  async descargarComprobanteComoImagen() {
+    if (!this.venta) return;
     
-    // 2. Crear un contenedor temporal para renderizar
-    const contenedor = document.createElement('div');
-    contenedor.style.position = 'fixed';
-    contenedor.style.left = '-9999px';
-    contenedor.style.top = '0';
-    contenedor.style.width = '650px';
-    contenedor.style.background = 'white';
-    contenedor.style.padding = '20px';
-    contenedor.style.zIndex = '-1000';
-    contenedor.innerHTML = htmlContent;
-    document.body.appendChild(contenedor);
-    
-    // 3. Usar html2canvas para capturar como imagen
-    const html2canvas = (await import('html2canvas')).default;
-    const canvas = await html2canvas(contenedor, {
-      scale: 2,
-      useCORS: true,        // ✅ IMPORTANTE: Permitir CORS
-      allowTaint: true,     // ✅ Permitir imágenes de otros dominios
-      backgroundColor: '#ffffff',
-      logging: false,
-      windowWidth: 650,
-      onclone: (clonedDoc) => {
-        // ✅ Forzar que las imágenes se carguen correctamente
-        const images = clonedDoc.querySelectorAll('img');
-        images.forEach(img => {
-          if (img.src && !img.src.startsWith('data:')) {
-            // Asegurar que la imagen tenga crossorigin
-            img.crossOrigin = 'anonymous';
-          }
-        });
-      }
-    });
-    
-    // 4. Descargar la imagen
-    const link = document.createElement('a');
-    link.download = `Comprobante-Venta-${this.venta?.id_venta}.png`;
-    link.href = canvas.toDataURL('image/png');
-    link.click();
-    
-    // 5. Limpiar
-    document.body.removeChild(contenedor);
-    this.descargando = false;
-    
-  } catch (error) {
-    console.error('Error generando imagen:', error);
-    alert('Error al generar la imagen. Por favor, intenta de nuevo.');
-    this.descargando = false;
+    this.descargando = true;
+    try {
+      // ✅ Forzar recarga de configuración antes de generar imagen
+      await this.personalizacionService.cargarConfiguracion();
+      
+      // 1. Generar el HTML del comprobante
+      const htmlContent = this.generarHTMLComprobante();
+      
+      // 2. Crear un contenedor temporal para renderizar
+      const contenedor = document.createElement('div');
+      contenedor.style.position = 'fixed';
+      contenedor.style.left = '-9999px';
+      contenedor.style.top = '0';
+      contenedor.style.width = '650px';
+      contenedor.style.background = 'white';
+      contenedor.style.padding = '20px';
+      contenedor.style.zIndex = '-1000';
+      contenedor.innerHTML = htmlContent;
+      document.body.appendChild(contenedor);
+      
+      // 3. Usar html2canvas para capturar como imagen
+      const html2canvas = (await import('html2canvas')).default;
+      const canvas = await html2canvas(contenedor, {
+        scale: 2,
+        useCORS: true,
+        allowTaint: true,
+        backgroundColor: '#ffffff',
+        logging: false,
+        windowWidth: 650,
+        onclone: (clonedDoc) => {
+          const images = clonedDoc.querySelectorAll('img');
+          images.forEach(img => {
+            if (img.src && !img.src.startsWith('data:')) {
+              img.crossOrigin = 'anonymous';
+            }
+          });
+        }
+      });
+      
+      // 4. Descargar la imagen
+      const link = document.createElement('a');
+      link.download = `Comprobante-Venta-${this.venta?.id_venta}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+      
+      // 5. Limpiar
+      document.body.removeChild(contenedor);
+      this.descargando = false;
+      
+    } catch (error) {
+      console.error('Error generando imagen:', error);
+      alert('Error al generar la imagen. Por favor, intenta de nuevo.');
+      this.descargando = false;
+    }
   }
-}
 
   /**
-   * Genera el HTML del comprobante para la imagen - CON DISEÑO ORIGINAL
+   * Genera el HTML del comprobante para la imagen
    */
   private generarHTMLComprobante(): string {
     if (!this.venta) return '';
@@ -349,7 +353,6 @@ async descargarComprobanteComoImagen() {
       </html>
     `;
   }
-
 
   getTipoComprobanteTexto(tipo: string | undefined): string {
     return this.comprobanteService.getTipoComprobanteTexto(tipo);

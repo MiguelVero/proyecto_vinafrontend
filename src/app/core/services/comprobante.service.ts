@@ -60,7 +60,39 @@ export class ComprobanteService {
   }
 
   /**
-   * Genera un PDF de la Boleta/Factura Electrónica - CON DISEÑO PROFESIONAL
+   * Obtiene los datos de la empresa desde la configuración
+   */
+  getDatosEmpresa() {
+    try {
+      const config = this.personalizacionService.config();
+      // ✅ USAR SIEMPRE el email de la configuración si está disponible
+      const emailConfig = config?.email || 'ventas@aguavina.com';
+      
+      return {
+        nombre: config?.nombre || 'VIÑA',
+        ruc: config?.ruc || '20605757451',
+        eslogan: config?.eslogan || 'Agua de calidad para tu hogar',
+        direccion: config?.direccion || 'Av. las rosas - UCAYALI - CORONEL PORTILLO - CALLERIA',
+        telefono: config?.telefono || '961739701',
+        email: emailConfig,
+        logoTexto: config?.logo_texto || '💧'
+      };
+    } catch (error) {
+      console.error('Error obteniendo datos de empresa:', error);
+      return {
+        nombre: 'VIÑA',
+        ruc: '20605757451',
+        eslogan: 'Agua de calidad para tu hogar',
+        direccion: 'Av. las rosas - UCAYALI - CORONEL PORTILLO - CALLERIA',
+        telefono: '961739701',
+        email: 'ventas@aguavina.com',
+        logoTexto: '💧'
+      };
+    }
+  }
+
+  /**
+   * Genera un PDF de la Boleta/Factura Electrónica
    */
   generarPDFVenta(venta: any, detalles: any[]): jsPDF {
     const empresa = this.getDatosEmpresa();
@@ -269,7 +301,6 @@ export class ComprobanteService {
       finalY += 5;
     }
 
-    // ✅ CORREGIDO: Sin emoji para evitar caracteres extraños
     doc.setFontSize(12);
     doc.setTextColor(5, 124, 190);
     doc.setFont('helvetica', 'bold');
@@ -511,7 +542,6 @@ export class ComprobanteService {
       finalY += 5;
     }
 
-    // ✅ CORREGIDO: Sin emoji
     doc.setFontSize(12);
     doc.setTextColor(5, 124, 190);
     doc.setFont('helvetica', 'bold');
@@ -529,35 +559,6 @@ export class ComprobanteService {
     } catch (error) {
       console.error('Error guardando PDF:', error);
       throw error;
-    }
-  }
-
-  /**
-   * Obtiene los datos de la empresa
-   */
-  getDatosEmpresa() {
-    try {
-      const config = this.personalizacionService.config();
-      return {
-        nombre: config?.nombre || 'VIÑA',
-        ruc: config?.ruc || '20605757451',
-        eslogan: config?.eslogan || 'Agua de calidad para tu hogar',
-        direccion: config?.direccion || 'Av. las rosas - UCAYALI - CORONEL PORTILLO - CALLERIA',
-        telefono: config?.telefono || '961739701',
-        email: config?.email || 'ventas@xn--aguavia-9za.com',
-        logoTexto: config?.logo_texto || '💧'
-      };
-    } catch (error) {
-      console.error('Error obteniendo datos de empresa:', error);
-      return {
-        nombre: 'VIÑA',
-        ruc: '20605757451',
-        eslogan: 'Agua de calidad para tu hogar',
-        direccion: 'Av. las rosas - UCAYALI - CORONEL PORTILLO - CALLERIA',
-        telefono: '961739701',
-        email: 'ventas@xn--aguavia-9za.com',
-        logoTexto: '💧'
-      };
     }
   }
 
@@ -593,7 +594,8 @@ export class ComprobanteService {
       return fechaHora;
     }
   }
- /**
+
+  /**
    * Convierte número a letras
    */
   numeroALetras(num: number): string {
@@ -609,7 +611,6 @@ export class ComprobanteService {
     
     let letras: string = '';
     
-    // ✅ CORREGIDO: Tipar explícitamente las funciones internas
     const convertirDosDigitos = (n: number): string => {
       if (n < 10) return unidades[n];
       if (n < 20) return especiales[n - 10];
@@ -622,7 +623,6 @@ export class ComprobanteService {
       return '';
     };
 
-    // ✅ CORREGIDO: Tipar explícitamente la función recursiva
     const convertirTresDigitos = (n: number): string => {
       if (n < 100) return convertirDosDigitos(n);
       const centena: number = Math.floor(n / 100);
@@ -651,5 +651,4 @@ export class ComprobanteService {
     letras = letras.charAt(0) + letras.slice(1).toLowerCase();
     return `${letras} CON ${decimal.toString().padStart(2, '0')}/100`;
   }
-
 }

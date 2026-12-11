@@ -1,14 +1,17 @@
-// pedido-proveedor-form.component.ts - CORREGIDO
+// pedido-proveedor-form.component.ts - VERSIÓN COMPLETA CON SWEETALERT
 import { Component, OnInit, Inject, OnDestroy } from '@angular/core';
-import { FormBuilder, FormGroup, Validators, FormArray, ReactiveFormsModule, AbstractControl } from '@angular/forms';
+import { FormBuilder, FormGroup, Validators, FormArray, ReactiveFormsModule } from '@angular/forms';
 import { MatDialogRef, MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
-import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar'; // Se mantiene por si acaso, pero no se usará
+import Swal from 'sweetalert2'; // ✅ IMPORTANTE: Importar Swal
+
 import { PedidoProveedorCreate, PedidoProveedor, PedidoProveedorDetalle } from '../../core/models/pedido-proveedor.model';
 import { PedidoProveedorService } from '../../core/services/pedido-proveedor.service';
 import { ProveedorService } from '../../core/services/proveedor.service';
 import { InsumoService } from '../../core/services/insumo.service';
 import { Insumo } from '../../core/models/insumo.model';
 import { Proveedor } from '../../core/models/proveedor.model';
+
 import { CommonModule } from '@angular/common';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -52,29 +55,28 @@ export class PedidoProveedorFormComponent implements OnInit, OnDestroy {
   estados: EstadoPedido[] = [];
   isEditMode = false;
   isLoading = false;
-    // AGREGAR ESTAS PROPIEDADES PARA EL DATEPICKER
+  
+  // Configuración del Datepicker
   minDate: Date;
   maxDate: Date;
 
   private destroy$ = new Subject<void>();
 
- // En el constructor de pedido-proveedor-form.component.ts
-constructor(
-  private fb: FormBuilder,
-  private pedidoService: PedidoProveedorService,
-  private proveedorService: ProveedorService,
-  private insumoService: InsumoService,
-  private snackBar: MatSnackBar,
-  public dialogRef: MatDialogRef<PedidoProveedorFormComponent>,
-  @Inject(MAT_DIALOG_DATA) public data: { pedido?: PedidoProveedor }
-) { 
-  this.isEditMode = !!data?.pedido;
-  
-  // ✅ CONFIGURACIÓN CORRECTA DE FECHAS
-  const today = new Date();
-  this.minDate = new Date(today); // Hoy como fecha mínima
-  this.maxDate = new Date(today.getFullYear() + 1, today.getMonth(), today.getDate()); // 1 año en el futuro
-}
+  constructor(
+    private fb: FormBuilder,
+    private pedidoService: PedidoProveedorService,
+    private proveedorService: ProveedorService,
+    private insumoService: InsumoService,
+    private snackBar: MatSnackBar,
+    public dialogRef: MatDialogRef<PedidoProveedorFormComponent>,
+    @Inject(MAT_DIALOG_DATA) public data: { pedido?: PedidoProveedor }
+  ) { 
+    this.isEditMode = !!data?.pedido;
+    
+    const today = new Date();
+    this.minDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    this.maxDate = new Date(today.getFullYear() + 1, today.getMonth(), today.getDate());
+  }
 
   ngOnInit(): void {
     this.initForm();
@@ -85,7 +87,6 @@ constructor(
     if (this.isEditMode && this.data.pedido) {
       this.loadPedidoData(this.data.pedido);
     } else {
-      // Agregar un detalle vacío por defecto
       this.agregarDetalle();
     }
   }
@@ -95,7 +96,9 @@ constructor(
     this.destroy$.complete();
   }
 
-  // Getters para facilitar el acceso a los FormArrays
+  // ============================================
+  // GETTERS
+  // ============================================
   get detalles(): FormArray {
     return this.form.get('detalles') as FormArray;
   }
@@ -104,21 +107,23 @@ constructor(
     return this.detalles.at(index).get(controlName);
   }
 
-// Y en initForm(), cambia:
-// Asegurar que en creación siempre sea "Solicitado"
-initForm(): void {
-  this.form = this.fb.group({
-    id_proveedor: [null, Validators.required],
-    fecha: [this.getCurrentDate(), [Validators.required]],
-    id_estado_pedido: [1, Validators.required], // ✅ SIEMPRE 1 en creación
-    total: [0, Validators.min(0)],
-    detalles: this.fb.array([])
-  });
+  // ============================================
+  // INICIALIZACIÓN DEL FORMULARIO
+  // ============================================
+  initForm(): void {
+    this.form = this.fb.group({
+      id_proveedor: [null, Validators.required],
+      fecha: [this.getCurrentDate(), [Validators.required]],
+      id_estado_pedido: [1, Validators.required],
+      total: [0, Validators.min(0)],
+      detalles: this.fb.array([])
+    });
 
-  this.detalles.valueChanges
-    .pipe(takeUntil(this.destroy$))
-    .subscribe(() => this.calcularTotal());
-}
+    this.detalles.valueChanges
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(() => this.calcularTotal());
+  }
+
   crearDetalleFormGroup(detalle?: any): FormGroup {
     return this.fb.group({
       id_insumo: [detalle?.id_insumo || null, Validators.required],
@@ -128,56 +133,58 @@ initForm(): void {
     });
   }
 
- // Mejorar la adición de detalles
-agregarDetalle(): void {
-  this.detalles.push(this.crearDetalleFormGroup());
-  
-  // Scroll al nuevo elemento después de un breve delay
-  setTimeout(() => {
-    const detallesContainer = document.querySelector('.detalles-container');
-    if (detallesContainer) {
-      detallesContainer.scrollTop = detallesContainer.scrollHeight;
-    }
-  }, 100);
-}
+  // ============================================
+  // MANEJO DE DETALLES
+  // ============================================
+  agregarDetalle(): void {
+    this.detalles.push(this.crearDetalleFormGroup());
+    
+    setTimeout(() => {
+      const detallesContainer = document.querySelector('.detalles-container');
+      if (detallesContainer) {
+        detallesContainer.scrollTop = detallesContainer.scrollHeight;
+      }
+    }, 100);
+  }
+
   eliminarDetalle(index: number): void {
     if (this.detalles.length > 1) {
       this.detalles.removeAt(index);
     }
   }
 
- actualizarSubtotal(index: number): void {
-  const detalleGroup = this.detalles.at(index) as FormGroup;
-  const cantidad = detalleGroup.get('cantidad')?.value || 0;
-  const costo = detalleGroup.get('costo_unitario')?.value || 0;
-  const subtotal = cantidad * costo;
-  
-  detalleGroup.get('subtotal')?.setValue(subtotal, { emitEvent: false });
-  this.calcularTotal();
-  
-  // Forzar detección de cambios para actualizar la UI
-  this.detalles.updateValueAndValidity();
-}
+  actualizarSubtotal(index: number): void {
+    const detalleGroup = this.detalles.at(index) as FormGroup;
+    const cantidad = detalleGroup.get('cantidad')?.value || 0;
+    const costo = detalleGroup.get('costo_unitario')?.value || 0;
+    const subtotal = cantidad * costo;
+    
+    detalleGroup.get('subtotal')?.setValue(subtotal, { emitEvent: false });
+    this.calcularTotal();
+    this.detalles.updateValueAndValidity();
+  }
 
   calcularTotal(): void {
     let total = 0;
     this.detalles.controls.forEach(detalle => {
       const detalleGroup = detalle as FormGroup;
       const subtotal = detalleGroup.get('subtotal')?.value || 0;
-      total += Number(subtotal); // ✅ Convertir a número
+      total += Number(subtotal);
     });
-    this.form.get('total')?.setValue(Number(total.toFixed(2)), { emitEvent: false }); // ✅ Asegurar número con 2 decimales
+    this.form.get('total')?.setValue(Number(total.toFixed(2)), { emitEvent: false });
   }
 
+  // ============================================
+  // CARGA DE DATOS
+  // ============================================
   loadPedidoData(pedido: PedidoProveedor): void {
     this.form.patchValue({
       id_proveedor: pedido.id_proveedor,
       fecha: pedido.fecha,
       id_estado_pedido: pedido.id_estado_pedido,
-      total: Number(pedido.total) || 0 // ✅ Convertir a número
+      total: Number(pedido.total) || 0
     });
 
-    // Limpiar detalles existentes y cargar los del pedido
     while (this.detalles.length !== 0) {
       this.detalles.removeAt(0);
     }
@@ -199,27 +206,23 @@ agregarDetalle(): void {
     });
   }
 
- // En pedido-proveedor-form.component.ts - cambiar el método loadInsumos
-
-loadInsumos(): void {
-  // ✅ USAR getInsumosActivos() en lugar de getInsumos()
-  this.insumoService.getInsumosActivos().subscribe({
-    next: (data) => {
-      this.insumos = data;
-      console.log('📦 Insumos activos cargados:', this.insumos.length);
-    },
-    error: (error) => {
-      console.error('Error al cargar insumos:', error);
-      this.showError('Error al cargar insumos');
-    }
-  });
-}
+  loadInsumos(): void {
+    this.insumoService.getInsumosActivos().subscribe({
+      next: (data) => {
+        this.insumos = data;
+        console.log('📦 Insumos activos cargados:', this.insumos.length);
+      },
+      error: (error) => {
+        console.error('Error al cargar insumos:', error);
+        this.showError('Error al cargar insumos');
+      }
+    });
+  }
 
   loadEstados(): void {
     this.pedidoService.getEstadosPedido().subscribe({
       next: data => this.estados = data,
       error: () => {
-        // Fallback si hay error
         this.estados = [
           { id_estado_pedido: 1, estado: 'Solicitado' },
           { id_estado_pedido: 2, estado: 'Confirmado' },
@@ -231,83 +234,91 @@ loadInsumos(): void {
     });
   }
 
-// En pedido-proveedor-form.component.ts - ACTUALIZAR EL MÉTODO SUBMIT
-submit(): void {
-  if (this.form.invalid || this.detalles.length === 0) {
-    this.markFormGroupTouched();
-    if (this.detalles.length === 0) {
-      this.showError('Debe agregar al menos un insumo al pedido');
+  // ============================================
+  // GUARDAR PEDIDO (CON SWEETALERT)
+  // ============================================
+  submit(): void {
+    if (this.form.invalid || this.detalles.length === 0) {
+      this.markFormGroupTouched();
+      if (this.detalles.length === 0) {
+        this.showError('Debe agregar al menos un insumo al pedido');
+      } else {
+        this.showError('Por favor complete todos los campos requeridos');
+      }
+      return;
     }
-    return;
+
+    this.isLoading = true;
+
+    const formValue = this.form.getRawValue();
+    
+    const detallesParaBackend = formValue.detalles.map((detalle: any) => ({
+      id_insumo: detalle.id_insumo,
+      cantidad: detalle.cantidad,
+      costo_unitario: detalle.costo_unitario
+    }));
+
+    const payload: any = {
+      id_proveedor: formValue.id_proveedor,
+      fecha: formValue.fecha,
+      id_estado_pedido: formValue.id_estado_pedido,
+      detalles: detallesParaBackend
+    };
+
+    const request = this.isEditMode 
+      ? this.pedidoService.updatePedido(this.data.pedido!.id_pedido, payload)
+      : this.pedidoService.createPedido(payload);
+
+    request.subscribe({
+      next: (response) => {
+        this.isLoading = false;
+        // ✅ USAR SWEETALERT
+        Swal.fire({
+          title: this.isEditMode ? '✅ Pedido actualizado' : '✅ Pedido creado',
+          text: this.isEditMode 
+            ? 'El pedido se ha actualizado correctamente.' 
+            : 'El pedido se ha creado correctamente.',
+          icon: 'success',
+          timer: 2000,
+          showConfirmButton: false,
+          timerProgressBar: true,
+          toast: true,
+          position: 'top-end'
+        });
+        this.dialogRef.close(true);
+      },
+      error: (error) => {
+        this.isLoading = false;
+        this.showError(error.message || 'Error al guardar el pedido');
+      }
+    });
   }
 
-  this.isLoading = true;
+  // ============================================
+  // HELPERS
+  // ============================================
+  getUnidadMedida(index: number): string {
+    const idInsumo = this.getDetalleControl(index, 'id_insumo')?.value;
+    if (!idInsumo) return 'und';
+    
+    const insumo = this.insumos.find(i => i.id_insumo === idInsumo);
+    return insumo?.unidad_medida || 'und';
+  }
 
-  const formValue = this.form.getRawValue();
-  
-  // Preparar detalles para el backend (sin subtotal)
-  const detallesParaBackend = formValue.detalles.map((detalle: any) => ({
-    id_insumo: detalle.id_insumo,
-    cantidad: detalle.cantidad,
-    costo_unitario: detalle.costo_unitario
-  }));
+  getNombreInsumo(index: number): string {
+    const idInsumo = this.getDetalleControl(index, 'id_insumo')?.value;
+    if (!idInsumo) return '';
+    
+    const insumo = this.insumos.find(i => i.id_insumo === idInsumo);
+    return insumo?.nombre || '';
+  }
 
-  // ✅ PAYLOAD COMPLETO PARA ACTUALIZACIÓN
-  const payload: any = {
-    id_proveedor: formValue.id_proveedor,
-    fecha: formValue.fecha,
-    id_estado_pedido: formValue.id_estado_pedido,
-    detalles: detallesParaBackend
-  };
-
-  const request = this.isEditMode 
-    ? this.pedidoService.updatePedido(this.data.pedido!.id_pedido, payload)
-    : this.pedidoService.createPedido(payload);
-
-  request.subscribe({
-    next: (response) => {
-      this.isLoading = false;
-      this.showSuccess(
-        this.isEditMode 
-          ? 'Pedido actualizado correctamente' 
-          : 'Pedido creado correctamente'
-      );
-      this.dialogRef.close(true);
-    },
-    error: (error) => {
-      this.isLoading = false;
-      this.showError(error.message || 'Error al guardar el pedido');
-    }
-  });
-}
-
-// Agregar estos métodos en la clase PedidoProveedorFormComponent
-
-getUnidadMedida(index: number): string {
-  const idInsumo = this.getDetalleControl(index, 'id_insumo')?.value;
-  if (!idInsumo) return 'und';
-  
-  const insumo = this.insumos.find(i => i.id_insumo === idInsumo);
-  return insumo?.unidad_medida || 'und';
-}
-
-getNombreInsumo(index: number): string {
-  const idInsumo = this.getDetalleControl(index, 'id_insumo')?.value;
-  if (!idInsumo) return '';
-  
-  const insumo = this.insumos.find(i => i.id_insumo === idInsumo);
-  return insumo?.nombre || '';
-}
-
-
-  // ✅ MÉTODO CORREGIDO - USAR FormGroup en lugar de AbstractControl
   private markFormGroupTouched(): void {
     Object.keys(this.form.controls).forEach(key => {
       const control = this.form.get(key);
       control?.markAsTouched();
     });
 
-    // Marcar todos los detalles como touched
     this.detalles.controls.forEach((detalle, index) => {
       const detalleGroup = this.detalles.at(index) as FormGroup;
       Object.keys(detalleGroup.controls).forEach(controlName => {
@@ -316,67 +327,74 @@ getNombreInsumo(index: number): string {
     });
   }
 
+  // ============================================
+  // NOTIFICACIONES (CON SWEETALERT)
+  // ============================================
   private showSuccess(message: string): void {
-    this.snackBar.open(message, 'Cerrar', { 
-      duration: 3000, 
-      panelClass: ['success-snackbar'] 
+    Swal.fire({
+      title: '✅ Éxito',
+      text: message,
+      icon: 'success',
+      timer: 2000,
+      showConfirmButton: false,
+      timerProgressBar: true,
+      toast: true,
+      position: 'top-end'
     });
   }
 
   private showError(message: string): void {
-    this.snackBar.open(message, 'Cerrar', { 
-      duration: 5000, 
-      panelClass: ['error-snackbar'] 
+    Swal.fire({
+      title: '❌ Error',
+      text: message,
+      icon: 'error',
+      confirmButtonText: 'Entendido',
+      confirmButtonColor: '#d32f2f',
+      backdrop: 'rgba(0,0,0,0.4)'
     });
   }
 
-// AGREGAR ESTE MÉTODO para obtener la fecha correcta
-// En pedido-proveedor-form.component.ts - REEMPLAZAR EL MÉTODO getCurrentDate
-// En pedido-proveedor-form.component.ts - REEMPLAZAR EL MÉTODO getCurrentDate
-private getCurrentDate(): Date {
-  const now = new Date();
-  // ✅ ESTO GARANTIZA QUE SIEMPRE USE LA FECHA ACTUAL
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
-}
-
-// Agregar este método en la clase
-getTotalFormateado(): string {
-  const total = this.form.get('total')?.value;
-  if (total === null || total === undefined || isNaN(total)) {
-    return 'S/ 0.00';
+  // ============================================
+  // FECHAS Y CÁLCULOS
+  // ============================================
+  private getCurrentDate(): Date {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate());
   }
-  
-  // Asegurar que sea número y formatear
-  const numero = Number(total);
-  return new Intl.NumberFormat('es-PE', {
-    style: 'currency',
-    currency: 'PEN',
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  }).format(numero);
-}
 
-// Método para verificar si se puede editar
-puedeEditarPedido(): boolean {
-  if (!this.isEditMode || !this.data.pedido) {
-    return true; // Siempre se puede crear nuevo pedido
+  getTotalFormateado(): string {
+    const total = this.form.get('total')?.value;
+    if (total === null || total === undefined || isNaN(total)) {
+      return 'S/ 0.00';
+    }
+    
+    const numero = Number(total);
+    return new Intl.NumberFormat('es-PE', {
+      style: 'currency',
+      currency: 'PEN',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    }).format(numero);
   }
-  
-  const estadoActual = this.data.pedido.id_estado_pedido;
-  
-  // ✅ SOLO impedir edición en estados finales
-  const estadosNoEditables = [4, 5]; // Recibido, Cancelado
-  
-  return !estadosNoEditables.includes(estadoActual);
-}
 
-// Método para obtener el estado actual formateado
-getEstadoActual(): string {
-  if (!this.data.pedido) return 'Solicitado';
-  
-  const estado = this.estados.find(e => e.id_estado_pedido === this.data.pedido!.id_estado_pedido);
-  return estado?.estado || 'Desconocido';
-}
+  puedeEditarPedido(): boolean {
+    if (!this.isEditMode || !this.data.pedido) {
+      return true;
+    }
+    
+    const estadoActual = this.data.pedido.id_estado_pedido;
+    const estadosNoEditables = [4, 5]; // Recibido, Cancelado
+    
+    return !estadosNoEditables.includes(estadoActual);
+  }
+
+  getEstadoActual(): string {
+    if (!this.data.pedido) return 'Solicitado';
+    
+    const estado = this.estados.find(e => e.id_estado_pedido === this.data.pedido!.id_estado_pedido);
+    return estado?.estado || 'Desconocido';
+  }
+
   onCancel(): void {
     this.dialogRef.close(false);
   }

@@ -439,4 +439,18 @@ isAdmin(): boolean {
     this.authService.logout();
     this.router.navigate(['/login']);
   }
+  // header.component.ts
+
+goToRutasDirecto(): void {
+  // Según el rol del usuario, navegar a la ruta correspondiente
+  if (this.userRole === 3) { // Repartidor
+    this.router.navigate(['/repartidor/rutas-asignadas']);
+  } else if (this.userRole === 1 || this.userRole === 2) { // Admin o Vendedor
+    this.router.navigate(['/ventas/asignacion-rutas']);
+  } else {
+    // Fallback (no debería ocurrir porque el botón no se muestra)
+    this.router.navigate(['/inicio']);
+  }
+  this.closeMenu();
+}
 }

@@ -18,7 +18,6 @@ export class PersonalizacionComponent implements OnInit {
   @ViewChild('fileInputLogin') fileInputLogin!: ElementRef;
   @ViewChild('fileInputNavbar') fileInputNavbar!: ElementRef;
 
-  // ✅ HACER PÚBLICO PARA ACCEDER DESDE EL TEMPLATE
   public personalizacionService = inject(PersonalizacionService);
   private authService = inject(AuthService);
   private router = inject(Router);
@@ -78,6 +77,8 @@ export class PersonalizacionComponent implements OnInit {
       next: () => {
         this.success = '✅ Configuración guardada correctamente';
         this.saving = false;
+        // ✅ Forzar recarga de configuración para actualizar señales
+        this.personalizacionService.cargarConfiguracion();
         setTimeout(() => this.success = '', 3000);
       },
       error: (err) => {
@@ -88,65 +89,60 @@ export class PersonalizacionComponent implements OnInit {
     });
   }
 
- // En personalizacion.component.ts - MEJORAR onFileSelected
-onFileSelected(event: any, tipo: 'login' | 'navbar') {
-  const file = event.target.files[0];
-  if (!file) return;
+  onFileSelected(event: any, tipo: 'login' | 'navbar') {
+    const file = event.target.files[0];
+    if (!file) return;
 
-  // Mostrar preview local inmediatamente
-  const reader = new FileReader();
-  reader.onload = (e: any) => {
-    if (tipo === 'login') {
-      this.previewLogin = e.target.result;
-    } else {
-      this.previewNavbar = e.target.result;
-    }
-  };
-  reader.readAsDataURL(file);
-
-  this.uploading[tipo] = true;
-  this.error = '';
-
-  this.personalizacionService.uploadLogo(file, tipo).subscribe({
-    next: (response) => {
-      this.uploading[tipo] = false;
-      this.success = `✅ Logo para ${tipo === 'login' ? 'login' : 'barra'} actualizado`;
-      
-      // Actualizar la configuración
+    const reader = new FileReader();
+    reader.onload = (e: any) => {
       if (tipo === 'login') {
-        this.config.logo_login = response.ruta;
-        // Limpiar preview local después de un tiempo
-        setTimeout(() => {
+        this.previewLogin = e.target.result;
+      } else {
+        this.previewNavbar = e.target.result;
+      }
+    };
+    reader.readAsDataURL(file);
+
+    this.uploading[tipo] = true;
+    this.error = '';
+
+    this.personalizacionService.uploadLogo(file, tipo).subscribe({
+      next: (response) => {
+        this.uploading[tipo] = false;
+        this.success = `✅ Logo para ${tipo === 'login' ? 'login' : 'barra'} actualizado`;
+        
+        if (tipo === 'login') {
+          this.config.logo_login = response.ruta;
+          setTimeout(() => { this.previewLogin = null; }, 2000);
+        } else {
+          this.config.logo_navbar = response.ruta;
+          setTimeout(() => { this.previewNavbar = null; }, 2000);
+        }
+        
+        // ✅ Forzar recarga de configuración
+        this.personalizacionService.cargarConfiguracion();
+        
+        setTimeout(() => this.success = '', 3000);
+        
+        if (tipo === 'login') {
+          this.fileInputLogin.nativeElement.value = '';
+        } else {
+          this.fileInputNavbar.nativeElement.value = '';
+        }
+      },
+      error: (err) => {
+        this.uploading[tipo] = false;
+        this.error = err.error?.error || 'Error al subir el logo';
+        console.error(err);
+        
+        if (tipo === 'login') {
           this.previewLogin = null;
-        }, 2000);
-      } else {
-        this.config.logo_navbar = response.ruta;
-        setTimeout(() => {
+        } else {
           this.previewNavbar = null;
-        }, 2000);
+        }
       }
-      
-      setTimeout(() => this.success = '', 3000);
-      
-      if (tipo === 'login') {
-        this.fileInputLogin.nativeElement.value = '';
-      } else {
-        this.fileInputNavbar.nativeElement.value = '';
-      }
-    },
-    error: (err) => {
-      this.uploading[tipo] = false;
-      this.error = err.error?.error || 'Error al subir el logo';
-      console.error(err);
-      
-      if (tipo === 'login') {
-        this.previewLogin = null;
-      } else {
-        this.previewNavbar = null;
-      }
-    }
-  });
-}
+    });
+  }
 
   cancelarPreview(tipo: 'login' | 'navbar') {
     if (tipo === 'login') {
@@ -158,20 +154,17 @@ onFileSelected(event: any, tipo: 'login' | 'navbar') {
     }
   }
 
-volver() {
-  // Si el usuario vino desde configuración, volver allí
-  const fromConfig = localStorage.getItem('from_configuracion');
-  
-  if (fromConfig) {
-    localStorage.removeItem('from_configuracion');
-    this.router.navigate(['/configuracion']);
-  } else {
-    this.router.navigate(['/inicio']);
+  volver() {
+    const fromConfig = localStorage.getItem('from_configuracion');
+    if (fromConfig) {
+      localStorage.removeItem('from_configuracion');
+      this.router.navigate(['/configuracion']);
+    } else {
+      this.router.navigate(['/inicio']);
+    }
   }
-}
 
-// AÑADE un método para establecer origen
-setOrigenConfiguracion() {
-  localStorage.setItem('from_configuracion', 'true');
-}
+  setOrigenConfiguracion() {
+    localStorage.setItem('from_configuracion', 'true');
+  }
 }

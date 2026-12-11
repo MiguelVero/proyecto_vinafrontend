@@ -12,19 +12,20 @@ export interface RepartidorVenta {
   direccion: string;
   coordenadas?: string;
   razon_social?: string;
-    // ✅ AGREGAR ESTAS PROPIEDADES FALTANTES
-  id_metodo_pago: number;  // NUEVA
+  id_metodo_pago: number;
   metodo_pago: string;
-   tipo_comprobante_solicitado?: string; // ← AGREGAR ESTE CAMPO
+  tipo_comprobante_solicitado?: string;
   notas?: string;
   fecha_creacion: string;
-  // Nuevos campos para tracking de ruta
   fecha_inicio_ruta?: string;
   fecha_fin_ruta?: string;
   ubicacion_inicio_ruta?: string;
   tracking_activo?: boolean;
   
-  // Detalles de la venta
+  // ✅ AGREGAR ESTAS PROPIEDADES
+  vendedor?: string;      // <-- NUEVA
+  repartidor?: string;    // <-- NUEVA
+  
   detalles?: VentaDetalle[];
 }
 

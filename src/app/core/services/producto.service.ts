@@ -58,61 +58,65 @@ getProveedores(): Observable<Supplier[]> {
     );
   }
 
-  // ========= PRODUCTOS =========
-// En producto.service.ts - MODIFICAR el método getProductsWithDetails
-getProductsWithDetails(): Observable<any[]> {
-  return forkJoin({
-    productos: this.http.get<Product[]>(`${this.apiUrl}/productos`),
-    paises: this.http.get<Country[]>(`${this.apiUrl}/paises`).pipe(catchError(() => of([]))),
-    categorias: this.http.get<Category[]>(`${this.apiUrl}/categorias`).pipe(catchError(() => of([]))),
-    marcas: this.http.get<Brand[]>(`${this.apiUrl}/marcas`).pipe(catchError(() => of([]))),
-    proveedores: this.getProveedores().pipe(catchError(() => of([])))
-  }).pipe(
-    map(({ productos, paises, categorias, marcas, proveedores }) => {
-      console.log('=== DEBUG PRODUCTOS ===');
-      
-      return productos.map(product => {
-        const pais = paises?.find(p => p.id === product.paisOrigenId);
-        const categoria = categorias?.find(c => c.id_categoria === product.categoriaId);
-        const marca = marcas?.find(m => m.id_marca === product.marcaId);
+ // ========= PRODUCTOS =========
+  getProductsWithDetails(): Observable<any[]> {
+    return forkJoin({
+      productos: this.http.get<Product[]>(`${this.apiUrl}/productos`),
+      paises: this.http.get<Country[]>(`${this.apiUrl}/paises`).pipe(catchError(() => of([]))),
+      categorias: this.http.get<Category[]>(`${this.apiUrl}/categorias`).pipe(catchError(() => of([]))),
+      marcas: this.http.get<Brand[]>(`${this.apiUrl}/marcas`).pipe(catchError(() => of([]))),
+      proveedores: this.getProveedores().pipe(catchError(() => of([])))
+    }).pipe(
+      map(({ productos, paises, categorias, marcas, proveedores }) => {
+        console.log('=== DEBUG PRODUCTOS ===');
+        
+            // src/app/core/services/producto.service.ts - getProductsWithDetails
+        return productos.map(product => {
+          const pais = paises?.find(p => p.id === product.paisOrigenId);
+          const categoria = categorias?.find(c => c.id_categoria === product.categoriaId);
+          const marca = marcas?.find(m => m.id_marca === product.marcaId);
 
-        return {
-          ...product,
-           stockMinimo: product.stock_minimo || 0, // 👈 AÑADIR
-          paisOrigenNombre: pais ? pais.nombre : 'No disponible',
-          categoriaNombre: categoria ? categoria.nombre : 'No disponible',
-          marcaNombre: marca ? marca.nombre : 'No disponible'
-        };
-      });
-    }),
-    catchError(this.handleError)
-  );
-}
+          return {
+            ...product,
+            stockMinimo: product.stock_minimo || 0,
+            paisOrigenNombre: pais ? pais.nombre : 'No disponible',
+            categoriaNombre: categoria ? categoria.nombre : 'No disponible',
+            marcaNombre: marca ? marca.nombre : 'No disponible',
+            // ✅ El backend ya envía booleano, solo aseguramos que no sea undefined
+            activo: product.activo !== undefined ? product.activo : true
+          };
+        });
+      }),
+      catchError(this.handleError)
+    );
+  }
 
-// AGREGAR este nuevo método para vendedores
-getProductsForSales(): Observable<any[]> {
-  return this.http.get<Product[]>(`${this.apiUrl}/productos`).pipe(
-    map(productos => {
-      // Solo información esencial para ventas
-      return productos.map(producto => ({
-        id_producto: producto.id_producto,
-        nombre: producto.nombre,
-        descripcion: producto.descripcion,
-        precio: producto.precio,
-        stock: producto.stock,
-         stockMinimo: producto.stock_minimo || 0, // 👈 AÑADIR
-        categoriaId: producto.categoriaId,
-        marcaId: producto.marcaId,
-        // Placeholders para la vista
-        categoriaNombre: 'Categoría',
-        marcaNombre: 'Marca', 
-        proveedorNombre: 'Proveedor',
-        paisOrigenNombre: 'País'
-      }));
-    }),
-    catchError(this.handleError)
-  );
-}
+  // AGREGAR este nuevo método para vendedores
+  getProductsForSales(): Observable<any[]> {
+    return this.http.get<Product[]>(`${this.apiUrl}/productos`).pipe(
+      map(productos => {
+        // Solo información esencial para ventas
+        return productos.map(producto => ({
+          id_producto: producto.id_producto,
+          nombre: producto.nombre,
+          descripcion: producto.descripcion,
+          precio: producto.precio,
+          stock: producto.stock,
+          stockMinimo: producto.stock_minimo || 0,
+          categoriaId: producto.categoriaId,
+          marcaId: producto.marcaId,
+          categoriaNombre: 'Categoría',
+          marcaNombre: 'Marca', 
+          proveedorNombre: 'Proveedor',
+          paisOrigenNombre: 'País',
+          // ✅ NUEVO: Incluir activo para saber si está disponible
+          activo: producto.activo !== undefined ? producto.activo : true
+        }));
+      }),
+      catchError(this.handleError)
+    );
+  }
+
   private getNameById(items: any[], id: number): string {
     const item = items.find(i => i.id === id);
     return item ? item.nombre : 'N/A';
@@ -136,14 +140,8 @@ getProductsForSales(): Observable<any[]> {
     );
   }
 
-  updateProduct(id: number, product: Product): Observable<Product> {
+  updateProduct(id: number, product: Partial<Product>): Observable<Product> {
     return this.http.put<Product>(`${this.apiUrl}/productos/${id}`, product).pipe(
-      catchError(this.handleError)
-    );
-  }
-
-  deleteProduct(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.apiUrl}/productos/${id}`).pipe(
       catchError(this.handleError)
     );
   }
@@ -163,4 +161,12 @@ getStockRealProducto(id_producto: number): Observable<any> {
     catchError(this.handleError)
   );
 }
+// ✅ NUEVO: Método para corregir stock de un producto
+// Asegúrate de que la URL coincida con la ruta del backend: /movimientos-stock/stock/corregir/:id
+corregirStockProducto(idProducto: number): Observable<any> {
+  // ✅ CORREGIDO: Usamos la ruta completa del backend de movimientos de stock
+  return this.http.post<any>(`${this.apiUrl}/movimientos-stock/stock/corregir/${idProducto}`, {})
+    .pipe(catchError(this.handleError));
+}
+
 }

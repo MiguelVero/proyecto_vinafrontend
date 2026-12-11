@@ -63,6 +63,9 @@ export class NuevaVentaComponent implements OnInit {
 
   filteredClientes: ClienteVenta[] = [];
   filteredProductos: any[] = [];
+  // Agregar estas propiedades en la clase
+  categorias: any[] = [];
+  marcas: any[] = [];
 
   mostrarListaClientes: boolean = false;
   mostrarListaProductos: boolean = false;
@@ -70,6 +73,7 @@ export class NuevaVentaComponent implements OnInit {
 
   currentYear: number = new Date().getFullYear();
   lastUpdate: Date = new Date();
+
 
   get Math() {
     return Math;
@@ -333,23 +337,27 @@ export class NuevaVentaComponent implements OnInit {
     this.loading = true;
     this.error = '';
 
-    this.ventasService.createVenta(ventaParaEnviar).subscribe({
-      next: (ventaCreada) => {
-        this.loading = false;
-        
-        Swal.fire({
-          title: '✅ Venta registrada',
-          text: `Venta #${ventaCreada.id_venta} registrada correctamente.`,
-          icon: 'success',
-          timer: 2000,
-          showConfirmButton: false,
-          timerProgressBar: true,
-          willClose: () => {
-            this.router.navigate(['/ventas/asignacion-rutas']);
-          }
-        });
-      },
-      error: (error) => {
+// En el método finalizarVenta() de nueva-venta.component.ts
+this.ventasService.createVenta(ventaParaEnviar).subscribe({
+  next: (response: any) => { // ✅ CORRECCIÓN: Añadir ': any' aquí
+    this.loading = false;
+    
+    // ✅ CORRECCIÓN: Acceder a la propiedad de forma segura
+    const idVenta = response.venta?.id_venta || response.id_venta || 'N/A';
+    
+    Swal.fire({
+      title: '✅ Venta registrada',
+      text: `Venta #${idVenta} registrada correctamente.`, 
+      icon: 'success',
+      timer: 2000,
+      showConfirmButton: false,
+      timerProgressBar: true,
+      willClose: () => {
+        this.router.navigate(['/ventas/asignacion-rutas']);
+      }
+    });
+  },
+  error: (error) => {
         this.loading = false;
         const errorMsg = error.error?.error || 'Error al registrar la venta';
         
@@ -525,34 +533,74 @@ export class NuevaVentaComponent implements OnInit {
     });
   }
 
-  async cargarDatosIniciales() {
-    try {
-      this.clientesService.getClientesParaVentas().subscribe({
-        next: (clientes: ClienteVenta[]) => {
-          this.clientes = clientes;
-          this.filteredClientes = clientes;
-        },
-        error: (error) => console.error('Error cargando clientes:', error)
-      });
+// Modificar el método cargarDatosIniciales()
+// MODIFICAR: cargarDatosIniciales()
+async cargarDatosIniciales() {
+  try {
+    // Cargar clientes
+    this.clientesService.getClientesParaVentas().subscribe({
+      next: (clientes: ClienteVenta[]) => {
+        this.clientes = clientes;
+        this.filteredClientes = clientes;
+      },
+      error: (error) => console.error('Error cargando clientes:', error)
+    });
 
-this.productosService.getProductsWithDetails().subscribe({
+    // ✅ Cargar categorías y marcas para referencia
+    this.productosService.getCategorias().subscribe({
+      next: (categorias) => {
+        this.categorias = categorias;
+        console.log('✅ Categorías cargadas:', this.categorias);
+      },
+      error: (error) => console.error('Error cargando categorías:', error)
+    });
+
+    this.productosService.getMarcas().subscribe({
+      next: (marcas) => {
+        this.marcas = marcas;
+        console.log('✅ Marcas cargadas:', this.marcas);
+      },
+      error: (error) => console.error('Error cargando marcas:', error)
+    });
+
+    // ✅ Cargar productos CON enriquecimiento de categoría y marca
+    this.productosService.getProductsWithDetails().subscribe({
       next: (productos) => {
         // ✅ FILTRAR: Excluir el producto de recarga
-        this.productos = productos.filter(p => 
+        const productosFiltrados = productos.filter(p => 
           !p.nombre.toLowerCase().includes('recarga') &&
-          p.id_producto !== 5 // Ajusta según el ID real
+          p.id_producto !== 5
         );
+        
+        // ✅ ENRIQUECER: Agregar objetos categoria y marca
+        this.productos = productosFiltrados.map(producto => {
+          const categoriaCompleta = this.categorias.find(c => c.id_categoria === producto.categoriaId);
+          const marcaCompleta = this.marcas.find(m => m.id_marca === producto.marcaId);
+          
+          return {
+            ...producto,
+            categoria: categoriaCompleta ? { nombre: categoriaCompleta.nombre } : null,
+            marca: marcaCompleta ? { nombre: marcaCompleta.nombre } : null
+          };
+        });
+        
         this.filteredProductos = this.productos;
+        console.log('✅ Productos enriquecidos cargados:', this.productos);
       },
       error: (error) => {
         console.error('Error cargando productos:', error);
         // Fallback
         this.productosService.getProducts().subscribe({
           next: (productos) => {
-            this.productos = productos.filter(p => 
+            const productosFiltrados = productos.filter(p => 
               !p.nombre.toLowerCase().includes('recarga') &&
               p.id_producto !== 5
             );
+            this.productos = productosFiltrados.map(producto => ({
+              ...producto,
+              categoria: null,
+              marca: null
+            }));
             this.filteredProductos = this.productos;
           }
         });
@@ -561,7 +609,8 @@ this.productosService.getProductsWithDetails().subscribe({
   } catch (error) {
     console.error('Error inicializando venta:', error);
   }
-  }
+}
+
 
   cargarRepartidores() {
     this.repartidorService.getRepartidoresActivos().subscribe({
@@ -639,13 +688,26 @@ this.productosService.getProductsWithDetails().subscribe({
     });
   }
 
-  seleccionarProducto(producto: any) {
-    this.productoSeleccionado = producto;
-    this.cantidad = 1;
-    this.searchProducto = producto.nombre;
-    this.mostrarListaProductos = false;
-    this.filteredProductos = [];
-  }
+// ✅ Ya está correcto, pero verifica que use los objetos ya enriquecidos
+seleccionarProducto(producto: any) {
+  // El producto ya debería tener categoria y marca desde la carga inicial
+  // Pero por si acaso, buscamos de nuevo
+  const categoriaCompleta = this.categorias.find(c => c.id_categoria === producto.categoriaId);
+  const marcaCompleta = this.marcas.find(m => m.id_marca === producto.marcaId);
+  
+  this.productoSeleccionado = {
+    ...producto,
+    categoria: categoriaCompleta ? { nombre: categoriaCompleta.nombre } : producto.categoria || null,
+    marca: marcaCompleta ? { nombre: marcaCompleta.nombre } : producto.marca || null
+  };
+  
+  this.cantidad = 1;
+  this.searchProducto = producto.nombre;
+  this.mostrarListaProductos = false;
+  this.filteredProductos = [];
+  
+  console.log('✅ Producto seleccionado:', this.productoSeleccionado);
+}
 
   agregarProducto() {
     if (!this.productoSeleccionado || this.cantidad <= 0) {
