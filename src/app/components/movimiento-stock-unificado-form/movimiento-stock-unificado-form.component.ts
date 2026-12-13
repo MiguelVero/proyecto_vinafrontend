@@ -6,9 +6,11 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { Observable, of } from 'rxjs';
 import { startWith, debounceTime, switchMap } from 'rxjs/operators';
 import Swal from 'sweetalert2';
+
 import { MovimientoStockService } from '../../core/services/movimiento-stock.service';
 import { LoteService } from '../../core/services/lote.service';
 import { ProductService } from '../../core/services/producto.service';
+import { ProduccionService, VerificacionProduccion } from '../../core/services/produccion.service';
 import { Product } from '../../core/models/producto.model';
 import { Lote } from '../../core/models/lote.model';
 
@@ -23,6 +25,7 @@ import { MatNativeDateModule } from '@angular/material/core';
 import { MatRadioModule } from '@angular/material/radio';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatIconModule } from '@angular/material/icon';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { FormsModule } from '@angular/forms';
 
 @Component({
@@ -31,19 +34,10 @@ import { FormsModule } from '@angular/forms';
   styleUrls: ['./movimiento-stock-unificado-form.component.css'],
   standalone: true,
   imports: [
-    CommonModule,
-    ReactiveFormsModule,
-    FormsModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatSelectModule,
-    MatButtonModule,
-    MatProgressSpinnerModule,
-    MatDatepickerModule,
-    MatNativeDateModule,
-    MatRadioModule,
-    MatAutocompleteModule,
-    MatIconModule
+    CommonModule, ReactiveFormsModule, FormsModule,
+    MatFormFieldModule, MatInputModule, MatSelectModule, MatButtonModule,
+    MatProgressSpinnerModule, MatDatepickerModule, MatNativeDateModule,
+    MatRadioModule, MatAutocompleteModule, MatIconModule, MatProgressBarModule
   ]
 })
 export class MovimientoStockUnificadoFormComponent implements OnInit, OnDestroy {
@@ -54,14 +48,20 @@ export class MovimientoStockUnificadoFormComponent implements OnInit, OnDestroy 
   isLoading = false;
   isSubmitting = false;
   
+  // Variables para Lotes (Ingreso/Egreso)
   periodoCaducidadSeleccionado: number = 6;
   fechaCaducidadCalculada: Date = new Date();
   opcionesCaducidadProductoActual: number[] = [6];
   numeroLoteDisplay: string = '';
   private numeroLoteCache: string = '';
- // ✅ NUEVO: Propiedad para el producto seleccionado
   productoSeleccionado: Product | null = null;
   loteSeleccionado: Lote | null = null;
+
+  // Variables para Producción
+  verificacionProduccion: VerificacionProduccion | null = null;
+  verificandoProduccion = false;
+  periodoCaducidadProduccion = 12;
+  opcionesCaducidadProduccion = [3, 6, 12, 18, 24];
 
   configProductos: { [key: number]: any } = {
     1: { mesesValidez: 6, prefijoLote: 'BL', tipo: 'bidon', opcionesCaducidad: [3, 6, 12] },
@@ -70,18 +70,21 @@ export class MovimientoStockUnificadoFormComponent implements OnInit, OnDestroy 
     4: { mesesValidez: 12, prefijoLote: 'VP', tipo: 'paquete', opcionesCaducidad: [12, 18, 24] }
   };
 
-  tiposMovimiento = [
-    { value: 'ingreso', label: '📥 Ingreso', creaLote: true },
-    { value: 'egreso', label: '📤 Egreso', creaLote: false },
-    { value: 'ajuste', label: '⚖️ Ajuste', creaLote: false },
-    { value: 'devolucion', label: '🔄 Devolución', creaLote: false }
-  ];
+  // ✅ GETTERS NECESARIOS PARA EL HTML
+  get esIngreso(): boolean { return this.form.get('tipo_movimiento')?.value === 'ingreso'; }
+  get esProduccion(): boolean { return this.form.get('tipo_movimiento')?.value === 'produccion'; }
+  get modoLoteActual(): string { return this.form.get('gestion_lote')?.value; }
+  get esProductoPaquete(): boolean {
+    return !!this.productoSeleccionado && 
+           (this.productoSeleccionado.nombre.includes('Paquete') || this.productoSeleccionado.nombre.includes('Botella'));
+  }
 
   constructor(
     private fb: FormBuilder,
     private movimientoService: MovimientoStockService,
     private loteService: LoteService,
     private productService: ProductService,
+    private produccionService: ProduccionService,
     private snackBar: MatSnackBar,
     public dialogRef: MatDialogRef<MovimientoStockUnificadoFormComponent>,
     @Inject(MAT_DIALOG_DATA) public data: any
@@ -124,50 +127,48 @@ export class MovimientoStockUnificadoFormComponent implements OnInit, OnDestroy 
     this.numeroLoteDisplay = '';
   }
 
-// src/app/components/movimiento-stock-unificado-form/movimiento-stock-unificado-form.component.ts
-
- private configurarEventosFormulario(): void {
+  private configurarEventosFormulario(): void {
     this.form.get('id_producto')?.valueChanges.subscribe(productoId => {
-      // ✅ Actualizar la propiedad productoSeleccionado
       this.productoSeleccionado = this.productos.find(p => p.id_producto === productoId) || null;
 
       if (productoId) {
-        // ✅ VALIDACIÓN: Si es ingreso y el producto tiene receta, bloquear
-        if (this.form.get('tipo_movimiento')?.value === 'ingreso' && this.productoSeleccionado?.tiene_receta) {
-          Swal.fire({
-            icon: 'info',
-            title: 'Producto con Receta',
-            html: `
-              <p>El producto <strong>${this.productoSeleccionado.nombre}</strong> se fabrica a partir de insumos.</p>
-              <p>Para ingresar stock de este producto, utiliza el botón <strong>🏭 Producción Rápida</strong>.</p>
-            `,
-            confirmButtonText: 'Entendido',
-            confirmButtonColor: '#3085d6'
-          }).then(() => {
-            // Cambiar a otro tipo de movimiento o limpiar
-            this.form.patchValue({ tipo_movimiento: 'egreso' });
-          });
-        }
+        const tipoActual = this.form.get('tipo_movimiento')?.value;
         
+        if (this.productoSeleccionado?.tiene_receta) {
+          if (tipoActual === 'ingreso') this.form.patchValue({ tipo_movimiento: 'produccion' });
+        } else {
+          if (tipoActual === 'produccion') this.form.patchValue({ tipo_movimiento: 'ingreso' });
+        }
+
         this.actualizarConfiguracionProducto(productoId);
         this.cargarLotesDelProducto(productoId);
         this.form.patchValue({ id_lote_existente: null });
         this.loteSeleccionado = null;
+        
+        if (this.esProduccion) this.verificarDisponibilidadProduccion();
       } else {
         this.productoSeleccionado = null;
+        this.verificacionProduccion = null;
       }
     });
 
     this.form.get('tipo_movimiento')?.valueChanges.subscribe(tipo => {
-      this.actualizarModoLote(tipo);
-      this.form.patchValue({ id_lote_existente: null });
-      this.loteSeleccionado = null;
+      if (tipo === 'produccion') {
+        this.form.get('gestion_lote')?.clearValidators();
+        this.form.get('gestion_lote')?.updateValueAndValidity();
+        this.form.get('id_lote_existente')?.clearValidators();
+        this.form.get('id_lote_existente')?.updateValueAndValidity();
+        this.verificarDisponibilidadProduccion();
+      } else {
+        this.actualizarModoLote(tipo);
+        this.form.patchValue({ id_lote_existente: null });
+        this.loteSeleccionado = null;
+        this.verificacionProduccion = null;
+      }
     });
-
-    this.form.get('gestion_lote')?.valueChanges.subscribe(modo => {
-      this.actualizarValidacionesLote(modo);
-      this.form.patchValue({ id_lote_existente: null });
-      this.loteSeleccionado = null;
+    
+    this.form.get('cantidad')?.valueChanges.subscribe(() => {
+      if (this.esProduccion) this.verificarDisponibilidadProduccion();
     });
   }
 
@@ -199,14 +200,10 @@ export class MovimientoStockUnificadoFormComponent implements OnInit, OnDestroy 
 
   actualizarFechaCaducidad(): void {
     if (!this.periodoCaducidadSeleccionado) return;
-    
     const fecha = new Date();
     fecha.setMonth(fecha.getMonth() + this.periodoCaducidadSeleccionado);
     this.fechaCaducidadCalculada = fecha;
-    
-    this.form.patchValue({
-      fecha_caducidad_auto: fecha
-    });
+    this.form.patchValue({ fecha_caducidad_auto: fecha });
   }
 
   private regenerarNumeroLote(prefijo: string): void {
@@ -218,13 +215,11 @@ export class MovimientoStockUnificadoFormComponent implements OnInit, OnDestroy 
 
   private actualizarModoLote(tipoMovimiento: string): void {
     const esIngreso = tipoMovimiento === 'ingreso';
-    
     if (esIngreso) {
       this.form.patchValue({ gestion_lote: 'automatico' });
     } else {
       this.form.patchValue({ gestion_lote: 'existente' });
     }
-    
     this.actualizarValidacionesLote(this.form.get('gestion_lote')?.value);
   }
 
@@ -233,13 +228,11 @@ export class MovimientoStockUnificadoFormComponent implements OnInit, OnDestroy 
       manual: ['numero_lote_manual', 'fecha_caducidad_manual'],
       existente: ['id_lote_existente']
     };
-
     Object.values(controles).flat().forEach(controlName => {
       const control = this.form.get(controlName);
       control?.clearValidators();
       control?.updateValueAndValidity();
     });
-
     if (controles[modo as keyof typeof controles]) {
       controles[modo as keyof typeof controles].forEach(controlName => {
         const control = this.form.get(controlName);
@@ -253,17 +246,10 @@ export class MovimientoStockUnificadoFormComponent implements OnInit, OnDestroy 
     this.isLoading = true;
     this.loteService.getLotes().subscribe({
       next: (lotes) => {
-        this.lotes = lotes.filter(lote => 
-          lote.id_producto === productoId && 
-          lote.activo
-        );
+        this.lotes = lotes.filter(lote => lote.id_producto === productoId && lote.activo);
         this.isLoading = false;
       },
-      error: (err) => {
-        console.error('Error cargando lotes:', err);
-        this.lotes = [];
-        this.isLoading = false;
-      }
+      error: () => { this.lotes = []; this.isLoading = false; }
     });
   }
 
@@ -283,69 +269,31 @@ export class MovimientoStockUnificadoFormComponent implements OnInit, OnDestroy 
 
   estaCaducado(fechaCaducidad: string): boolean {
     if (!fechaCaducidad) return false;
-    const hoy = new Date();
-    const fecha = new Date(fechaCaducidad + 'T23:59:59-05:00');
-    return fecha < hoy;
+    return new Date(fechaCaducidad + 'T23:59:59-05:00') < new Date();
   }
 
-  private formatearFechaParaMostrar(fecha: string): string {
-    if (!fecha) return '';
+  verificarDisponibilidadProduccion(): void {
+    const cantidad = this.form.get('cantidad')?.value;
+    if (!this.productoSeleccionado || !cantidad || cantidad <= 0) return;
     
-    try {
-      const fechaObj = new Date(fecha + 'T00:00:00-05:00');
-      
-      if (isNaN(fechaObj.getTime())) {
-        const fechaObj2 = new Date(fecha);
-        if (isNaN(fechaObj2.getTime())) return fecha;
-        
-        const dia = fechaObj2.getDate().toString().padStart(2, '0');
-        const mes = (fechaObj2.getMonth() + 1).toString().padStart(2, '0');
-        const anio = fechaObj2.getFullYear();
-        return `${dia}/${mes}/${anio}`;
+    this.verificandoProduccion = true;
+    this.produccionService.verificarDisponibilidad(this.productoSeleccionado.id_producto!, cantidad).subscribe({
+      next: (res) => {
+        this.verificacionProduccion = res;
+        this.verificandoProduccion = false;
+      },
+      error: () => {
+        this.verificandoProduccion = false;
+        this.verificacionProduccion = null;
       }
-      
-      const dia = fechaObj.getDate().toString().padStart(2, '0');
-      const mes = (fechaObj.getMonth() + 1).toString().padStart(2, '0');
-      const anio = fechaObj.getFullYear();
-      
-      return `${dia}/${mes}/${anio}`;
-    } catch (error) {
-      console.error('Error formateando fecha:', error, fecha);
-      return fecha;
-    }
+    });
   }
 
-  displayLote(lote: Lote): string {
-    if (!lote) return '';
-    const fechaFormateada = this.formatearFechaParaMostrar(lote.fecha_caducidad);
-    return `${lote.numero_lote} | Stock: ${lote.cantidad_actual} | Caduca: ${fechaFormateada}`;
-  }
-
-  onLoteSelected(event: any): void {
-    const lote = event.option.value;
-    if (lote) {
-      const fechaFormateada = this.formatearFechaParaMostrar(lote.fecha_caducidad);
-      const displayText = `${lote.numero_lote} | Stock: ${lote.cantidad_actual} | Caduca: ${fechaFormateada}`;
-      
-      this.form.patchValue({
-        id_lote_existente: lote.id_lote,
-        lote_search: displayText
-      });
-      this.loteSeleccionado = lote;
-    }
-  }
-
+  // ✅ MÉTODO GUARDAR ÚNICO
   async guardar(): Promise<void> {
     if (this.form.invalid) {
       this.marcarCamposInvalidos();
-      
-      await Swal.fire({
-        icon: 'warning',
-        title: 'Campos incompletos',
-        text: 'Por favor complete todos los campos requeridos',
-        confirmButtonColor: '#3f51b5',
-        confirmButtonText: 'Entendido'
-      });
+      await Swal.fire({ icon: 'warning', title: 'Campos incompletos', text: 'Por favor complete todos los campos', confirmButtonColor: '#3f51b5' });
       return;
     }
 
@@ -353,237 +301,97 @@ export class MovimientoStockUnificadoFormComponent implements OnInit, OnDestroy 
     const formValue = this.form.getRawValue();
 
     try {
-      let idLote: number | undefined = undefined;
-      let movimientoData: any;
+      if (this.esProduccion) {
+        // --- LÓGICA DE PRODUCCIÓN ---
+        if (!this.verificacionProduccion?.disponible) {
+          Swal.fire({ icon: 'error', title: 'Stock insuficiente', text: 'Faltan insumos para la producción.', confirmButtonColor: '#d32f2f' });
+          this.isSubmitting = false;
+          return;
+        }
+        
+        await this.produccionService.ejecutarProduccion(
+          this.productoSeleccionado!.id_producto!,
+          formValue.cantidad,
+          formValue.descripcion,
+          this.periodoCaducidadProduccion
+        ).toPromise();
 
-      if (formValue.tipo_movimiento === 'ingreso') {
-        idLote = await this.gestionarLoteIngreso(formValue);
-        
-        const nombreProducto = this.productos.find(p => p.id_producto === formValue.id_producto)?.nombre || 'Producto';
-        
-        movimientoData = {
-          id_producto: formValue.id_producto,
-          tipo_movimiento: formValue.tipo_movimiento,
-          cantidad: formValue.cantidad,
-          descripcion: formValue.descripcion || `Ingreso - ${nombreProducto} - ${formValue.cantidad} unidades`,
-          id_lote: idLote
-        };
+        Swal.fire({ icon: 'success', title: '✅ Producción exitosa', text: 'El producto se ha fabricado correctamente', timer: 2000, showConfirmButton: false });
+
       } else {
-        idLote = formValue.id_lote_existente || undefined;
-        
-        // ✅ VALIDACIÓN PARA EGRESO (stock insuficiente)
-        if (formValue.tipo_movimiento === 'egreso' && idLote) {
-          const loteSeleccionado = this.lotes.find(l => l.id_lote === idLote);
-          if (loteSeleccionado && loteSeleccionado.cantidad_actual < formValue.cantidad) {
-            await Swal.fire({
-              icon: 'error',
-              title: '❌ Stock insuficiente',
-              html: `
-                <div style="text-align: left; padding: 10px;">
-                  <p><strong>Producto:</strong> ${this.productos.find(p => p.id_producto === formValue.id_producto)?.nombre}</p>
-                  <p><strong>Lote:</strong> ${loteSeleccionado.numero_lote}</p>
-                  <p><strong>Stock disponible:</strong> <span style="color: #2e7d32; font-weight: bold;">${loteSeleccionado.cantidad_actual}</span></p>
-                  <p><strong>Cantidad solicitada:</strong> <span style="color: #d32f2f; font-weight: bold;">${formValue.cantidad}</span></p>
-                  <hr style="margin: 10px 0;">
-                  <p style="color: #d32f2f; font-weight: bold;">⚠️ No hay suficiente stock en este lote</p>
-                </div>
-              `,
-              confirmButtonColor: '#d32f2f',
-              confirmButtonText: 'Entendido'
-            });
-            this.isSubmitting = false;
-            return;
-          }
+        // --- LÓGICA DE MOVIMIENTO NORMAL ---
+        let idLote: number | undefined = undefined;
+        let movimientoData: any;
+
+        if (formValue.tipo_movimiento === 'ingreso') {
+          idLote = await this.gestionarLoteIngreso(formValue);
+          const nombreProducto = this.productos.find(p => p.id_producto === formValue.id_producto)?.nombre || 'Producto';
+          movimientoData = {
+            id_producto: formValue.id_producto,
+            tipo_movimiento: formValue.tipo_movimiento,
+            cantidad: formValue.cantidad,
+            descripcion: formValue.descripcion || `Ingreso - ${nombreProducto}`,
+            id_lote: idLote
+          };
+        } else {
+          idLote = formValue.id_lote_existente || undefined;
+          movimientoData = {
+            id_producto: formValue.id_producto,
+            tipo_movimiento: formValue.tipo_movimiento,
+            cantidad: formValue.cantidad,
+            descripcion: formValue.descripcion || `Movimiento - ${formValue.tipo_movimiento}`,
+            id_lote: idLote
+          };
         }
 
-        // ✅ VALIDACIÓN PARA DEVOLUCIÓN (no superar capacidad del lote)
-        if (formValue.tipo_movimiento === 'devolucion' && idLote) {
-          const loteSeleccionado = this.lotes.find(l => l.id_lote === idLote);
-          if (loteSeleccionado) {
-            const nuevoStock = loteSeleccionado.cantidad_actual + formValue.cantidad;
-            if (nuevoStock > loteSeleccionado.cantidad_inicial) {
-              await Swal.fire({
-                icon: 'error',
-                title: '❌ Capacidad excedida',
-                html: `
-                  <div style="text-align: left; padding: 10px;">
-                    <p><strong>Lote:</strong> ${loteSeleccionado.numero_lote}</p>
-                    <p><strong>Capacidad inicial:</strong> ${loteSeleccionado.cantidad_inicial} unidades</p>
-                    <p><strong>Stock actual:</strong> ${loteSeleccionado.cantidad_actual} unidades</p>
-                    <p><strong>Cantidad a devolver:</strong> ${formValue.cantidad} unidades</p>
-                    <hr style="margin: 10px 0;">
-                    <p style="color: #d32f2f; font-weight: bold;">⚠️ No puedes superar la capacidad inicial del lote.</p>
-                  </div>
-                `,
-                confirmButtonColor: '#d32f2f',
-                confirmButtonText: 'Entendido'
-              });
-              this.isSubmitting = false;
-              return;
-            }
-          }
-        }
-        
-        movimientoData = {
-          id_producto: formValue.id_producto,
-          tipo_movimiento: formValue.tipo_movimiento,
-          cantidad: formValue.cantidad,
-          descripcion: formValue.descripcion || this.generarDescripcionAutomatica(formValue),
-          id_lote: idLote
-        };
+        await this.movimientoService.createMovimiento(movimientoData).toPromise();
+        Swal.fire({ icon: 'success', title: '✅ Movimiento registrado', text: 'Guardado correctamente', timer: 2000, showConfirmButton: false });
       }
 
-      await this.movimientoService.createMovimiento(movimientoData).toPromise();
-      
-      await Swal.fire({
-        icon: 'success',
-        title: '✅ Movimiento registrado',
-        text: 'El movimiento de stock se ha registrado correctamente',
-        timer: 2000,
-        showConfirmButton: false,
-        timerProgressBar: true
-      });
-      
       window.dispatchEvent(new CustomEvent('inventario-actualizado'));
-      
-      setTimeout(() => {
-        this.dialogRef.close(true);
-      }, 500);
+      setTimeout(() => this.dialogRef.close(true), 500);
 
     } catch (error: any) {
-      console.error('Error:', error);
-      
-      await Swal.fire({
-        icon: 'error',
-        title: '❌ Error al registrar movimiento',
-        text: error.message || 'Ha ocurrido un error inesperado',
-        confirmButtonColor: '#d32f2f',
-        confirmButtonText: 'Cerrar'
-      });
-      
+      Swal.fire({ icon: 'error', title: '❌ Error', text: error.message || 'Ha ocurrido un error', confirmButtonColor: '#d32f2f' });
       this.isSubmitting = false;
     }
   }
 
   private async gestionarLoteIngreso(formValue: any): Promise<number> {
-    if (!formValue.id_producto) {
-      throw new Error('Debe seleccionar un producto');
-    }
-
-    switch (formValue.gestion_lote) {
-      case 'automatico':
-        const fechaCaducidad = formValue.fecha_caducidad_auto || this.calcularFechaCaducidad();
-        const loteAutoData = {
-          id_producto: formValue.id_producto,
-          numero_lote: this.generarNumeroLote(),
-          fecha_caducidad: this.formatDateForBackend(fechaCaducidad),
-          cantidad_inicial: formValue.cantidad
-        };
-        
-        const loteAuto = await this.loteService.createLote(loteAutoData).toPromise();
-        if (!loteAuto || !loteAuto.id_lote) {
-          throw new Error('Error al crear lote automático');
-        }
-        return loteAuto.id_lote;
-
-      case 'manual':
-        if (!formValue.numero_lote_manual || !formValue.fecha_caducidad_manual) {
-          throw new Error('Complete los datos del lote manual');
-        }
-        const loteManualData = {
-          id_producto: formValue.id_producto,
-          numero_lote: formValue.numero_lote_manual,
-          fecha_caducidad: this.formatDateForBackend(formValue.fecha_caducidad_manual),
-          cantidad_inicial: formValue.cantidad
-        };
-        
-        const loteManual = await this.loteService.createLote(loteManualData).toPromise();
-        if (!loteManual) {
-          throw new Error('Error al crear lote manual');
-        }
-        return loteManual.id_lote;
-
-      case 'existente':
-        if (!formValue.id_lote_existente) {
-          throw new Error('Seleccione un lote existente');
-        }
-        return formValue.id_lote_existente;
-
-      default:
-        throw new Error('Modo de gestión de lote no válido');
-    }
-  }
-
-  private generarDescripcionAutomatica(formValue: any): string {
-    const tipo = this.tiposMovimiento.find(t => t.value === formValue.tipo_movimiento)?.label;
-    const producto = this.productos.find(p => p.id_producto === formValue.id_producto)?.nombre;
-    return `${tipo} - ${producto} - ${formValue.cantidad} unidades`;
+    if (formValue.gestion_lote === 'existente') return formValue.id_lote_existente;
+    
+    const loteData = {
+      id_producto: formValue.id_producto,
+      numero_lote: this.generarNumeroLote(),
+      fecha_caducidad: this.formatDateForBackend(formValue.fecha_caducidad_auto || this.calcularFechaCaducidad()),
+      cantidad_inicial: formValue.cantidad
+    };
+    const lote = await this.loteService.createLote(loteData).toPromise();
+    if (!lote) throw new Error('Error al crear lote');
+    return lote.id_lote;
   }
 
   private formatDateForBackend(date: Date | string): string {
     if (!date) return new Date().toISOString().split('T')[0];
-    
-    if (typeof date === 'string') {
-      const parsed = new Date(date);
-      return isNaN(parsed.getTime()) 
-        ? new Date().toISOString().split('T')[0] 
-        : parsed.toISOString().split('T')[0];
-    }
-    
-    return date.toISOString().split('T')[0];
+    const d = typeof date === 'string' ? new Date(date) : date;
+    return isNaN(d.getTime()) ? new Date().toISOString().split('T')[0] : d.toISOString().split('T')[0];
   }
 
   private marcarCamposInvalidos(): void {
-    Object.keys(this.form.controls).forEach(key => {
-      const control = this.form.get(key);
-      if (control?.invalid) {
-        control.markAsTouched();
-      }
-    });
+    Object.keys(this.form.controls).forEach(key => this.form.get(key)?.markAsTouched());
   }
 
-  private mostrarError(mensaje: string): void {
-    this.snackBar.open(`❌ ${mensaje}`, 'Cerrar', { 
-      duration: 5000,
-      panelClass: ['error-snackbar'] 
-    });
-  }
-
-  private mostrarExito(mensaje: string): void {
-    this.snackBar.open(`✅ ${mensaje}`, 'Cerrar', { 
-      duration: 3000,
-      panelClass: ['success-snackbar'] 
-    });
-  }
-
-  cancelar(): void {
-    this.dialogRef.close();
-  }
+  cancelar(): void { this.dialogRef.close(); }
 
   cargarProductos(): void {
     this.isLoading = true;
     this.productService.getProducts().subscribe({
       next: (productos) => {
-        this.productos = productos.filter(p => 
-          !p.nombre.toLowerCase().includes('recarga') &&
-          p.id_producto !== 5
-        );
+        this.productos = productos.filter(p => !p.nombre.toLowerCase().includes('recarga') && p.id_producto !== 5);
         this.isLoading = false;
         this.form.get('id_producto')?.enable();
       },
-      error: (err) => {
-        this.mostrarError('Error cargando productos');
-        this.isLoading = false;
-        this.form.get('id_producto')?.enable();
-      }
+      error: () => { this.isLoading = false; }
     });
-  }
-
-  get esIngreso(): boolean {
-    return this.form.get('tipo_movimiento')?.value === 'ingreso';
-  }
-
-  get modoLoteActual(): string {
-    return this.form.get('gestion_lote')?.value;
   }
 }

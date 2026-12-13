@@ -321,3 +321,44 @@ h2 {
     gap: 4px;
   }
 }
+.insumo-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 12px;
+  border-bottom: 1px solid #eee;
+  font-size: 0.9rem;
+}
+
+.insumo-item:last-child {
+  border-bottom: none;
+}
+
+.insumo-info {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.insumo-info span:first-child {
+  font-weight: 500;
+  color: #333;
+}
+
+.insumo-info span:last-child {
+  color: #666;
+}
+
+.stock-text {
+  font-size: 0.8rem;
+  color: #888;
+  background: #f5f5f5;
+  padding: 2px 8px;
+  border-radius: 12px;
+}
+
+.insumo-item.insuficiente .stock-text {
+  background: #ffebee;
+  color: #c62828;
+  font-weight: 500;
+}

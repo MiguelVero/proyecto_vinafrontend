@@ -84,13 +84,21 @@ export class ProduccionService {
     });
   }
 
-  ejecutarProduccion(id_producto: number, cantidad_producir: number, descripcion?: string): Observable<ProduccionResponse> {
-    return this.http.post<ProduccionResponse>(`${this.apiUrl}/ejecutar`, {
-      id_producto,
-      cantidad_producir,
-      descripcion
-    });
-  }
+// src/app/core/services/produccion.service.ts
+
+ejecutarProduccion(
+  id_producto: number, 
+  cantidad_producir: number, 
+  descripcion?: string,
+  periodo_meses?: number // ✅ NUEVO PARÁMETRO
+): Observable<ProduccionResponse> {
+  return this.http.post<ProduccionResponse>(`${this.apiUrl}/ejecutar`, {
+    id_producto,
+    cantidad_producir,
+    descripcion,
+    periodo_meses // ✅ ENVIAR AL BACKEND
+  });
+}
 
   getHistorial(limite: number = 50, pagina: number = 1): Observable<any> {
     return this.http.get(`${this.apiUrl}/historial`, {

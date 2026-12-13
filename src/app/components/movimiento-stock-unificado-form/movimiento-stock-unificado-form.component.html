@@ -1,9 +1,10 @@
 <!-- src/app/components/movimiento-stock-unificado-form/movimiento-stock-unificado-form.component.html -->
 <div class="form-container" [class.loading]="isLoading">
-  <h2>🎯 Nuevo Movimiento de Stock</h2>
+  <h2>🎯 Nueva Acción de Inventario</h2>
 
   <div class="form-content">
     <form [formGroup]="form" (ngSubmit)="guardar()">
+      
       <!-- Producto -->
       <mat-form-field appearance="outline" class="full-width">
         <mat-label>📦 Producto *</mat-label>
@@ -12,162 +13,127 @@
             {{ producto.nombre }} - Stock: {{ producto.stock }}
           </mat-option>
         </mat-select>
-        <mat-error *ngIf="form.get('id_producto')?.hasError('required')">
-          Seleccione un producto
-        </mat-error>
       </mat-form-field>
 
-        <!-- En movimiento-stock-unificado-form.component.html -->
-      <mat-form-field appearance="outline" class="full-width">
-        <mat-label>🔄 Tipo de Movimiento *</mat-label>
+      <!-- Tipo de Acción (Dinámico) -->
+      <mat-form-field appearance="outline" class="full-width" *ngIf="productoSeleccionado">
+        <mat-label>🔄 Tipo de Acción *</mat-label>
         <mat-select formControlName="tipo_movimiento">
-          <!-- ✅ Ocultar "Ingreso" si el producto tiene receta -->
-          <mat-option *ngIf="!productoSeleccionado?.tiene_receta" value="ingreso">
-            📥 Ingreso
+          <!-- Solo si NO tiene receta (usamos !productoSeleccionado.tiene_receta sin ?.) -->
+          <mat-option *ngIf="!productoSeleccionado.tiene_receta" value="ingreso">
+            📥 Ingreso (Registrar entrada)
           </mat-option>
-          <mat-option value="egreso">📤 Egreso</mat-option>
+          
+          <mat-option value="egreso">📤 Egreso (Salida)</mat-option>
           <mat-option value="ajuste">⚖️ Ajuste</mat-option>
           <mat-option value="devolucion">🔄 Devolución</mat-option>
+          
+          <!-- Solo si TIENE receta -->
+          <mat-option *ngIf="productoSeleccionado.tiene_receta" value="produccion">
+            🏭 Producir (Usar Insumos)
+          </mat-option>
         </mat-select>
       </mat-form-field>
 
       <!-- Cantidad -->
-      <mat-form-field appearance="outline" class="full-width">
-        <mat-label>📊 Cantidad *</mat-label>
-        <input matInput type="number" formControlName="cantidad" min="1" placeholder="Ingrese la cantidad">
-        <mat-error *ngIf="form.get('cantidad')?.hasError('required')">
-          La cantidad es requerida
-        </mat-error>
-        <mat-error *ngIf="form.get('cantidad')?.hasError('min')">
-          La cantidad debe ser mayor a 0
-        </mat-error>
+      <mat-form-field appearance="outline" class="full-width" *ngIf="productoSeleccionado">
+       <mat-label>
+          {{ esProduccion ? (esProductoPaquete ? '📦 Cantidad de paquetes' : '📦 Cantidad de bidones') : '📊 Cantidad *' }}
+        </mat-label>
+        <input matInput type="number" formControlName="cantidad" min="1">
+        <mat-hint *ngIf="esProduccion && esProductoPaquete">1 paquete = 15 botellas</mat-hint>
       </mat-form-field>
 
-      <!-- Sección de Gestión de Lote -->
-      <div class="lote-section" *ngIf="form.get('id_producto')?.value">
-        <h4>🏷️ Gestión de Lote</h4>
+      <!-- ========================================== -->
+      <!-- SECCIÓN: PRODUCCIÓN RÁPIDA                 -->
+      <!-- ========================================== -->
+      <div *ngIf="esProduccion" class="produccion-section fade-in">
         
-        <!-- Selector de modo de gestión (SOLO PARA INGRESOS) -->
-        <mat-radio-group formControlName="gestion_lote" class="radio-group" *ngIf="esIngreso">
-          <mat-radio-button value="automatico" class="radio-option">
-            <div class="radio-content">
-              <span class="radio-title">🔄 Automático</span>
-              <span class="radio-description">Generar lote automáticamente</span>
-            </div>
-          </mat-radio-button>
-          <mat-radio-button value="existente" class="radio-option">
-            <div class="radio-content">
-              <span class="radio-title">📋 Existente</span>
-              <span class="radio-description">Usar lote existente</span>
-            </div>
-          </mat-radio-button>
-        </mat-radio-group>
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>📅 Período de Caducidad</mat-label>
+          <mat-select [(ngModel)]="periodoCaducidadProduccion" [ngModelOptions]="{standalone: true}">
+            <mat-option *ngFor="let opcion of opcionesCaducidadProduccion" [value]="opcion">
+              {{ opcion }} meses
+            </mat-option>
+          </mat-select>
+        </mat-form-field>
 
-        <!-- Lote Automático (SOLO PARA INGRESOS) -->
-        <div *ngIf="esIngreso && modoLoteActual === 'automatico'" class="lote-subsection automatico">
-          <div class="auto-lote-info">
-            <div class="info-item">
-              <strong>Número de Lote:</strong> 
-              <span class="lote-number">{{ numeroLoteDisplay || 'Generando...' }}</span>
-            </div>
-            
-            <div class="info-item periodo-selector">
-              <strong>Período de Caducidad:</strong>
-              <mat-radio-group [(ngModel)]="periodoCaducidadSeleccionado" 
-                               (change)="actualizarFechaCaducidad()"
-                               [ngModelOptions]="{standalone: true}">
-                <mat-radio-button *ngFor="let opcion of opcionesCaducidadProductoActual" 
-                                  [value]="opcion">
-                  {{ opcion }} {{ opcion === 1 ? 'mes' : 'meses' }}
-                </mat-radio-button>
-              </mat-radio-group>
-            </div>
-            
-            <div class="info-item">
-              <strong>Fecha de Caducidad:</strong> 
-              <span class="fecha-caducidad">
-                {{ fechaCaducidadCalculada | date:'dd/MM/yyyy' }}
-              </span>
-            </div>
-          </div>
-          <div class="info-note">
-            ✅ Este lote se generará automáticamente al guardar
-          </div>
+        <!-- Verificación Insumos -->
+        <div class="verificacion-section" *ngIf="verificandoProduccion">
+          <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+          <p>Verificando insumos...</p>
         </div>
 
-        <!-- 🔥 Lote Existente (UNIFICADO para todos los tipos de movimiento) -->
-        <div *ngIf="(esIngreso && modoLoteActual === 'existente') || !esIngreso" 
-             class="lote-subsection existente">
-          
-          <!-- Usar mat-select para todos los casos (consistente y fácil de cambiar) -->
+        <div class="insumos-section" *ngIf="verificacionProduccion && !verificandoProduccion">
+          <h4>📋 Insumos necesarios</h4>
+          <div *ngFor="let insumo of verificacionProduccion.receta" class="insumo-item" [class.insuficiente]="insumo.stock_actual < insumo.cantidad_total">
+              <div class="insumo-info">
+                <span class="insumo-nombre">{{ insumo.nombre }}</span>
+                <span class="insumo-cantidad">{{ insumo.cantidad_total }} {{ insumo.unidad }}</span>
+              </div>
+              <span class="stock-text">Stock: {{ insumo.stock_actual }}</span>
+            </div>
+          <div *ngIf="!verificacionProduccion.disponible" class="alerta-insuficiente">
+            <strong>⚠️ Stock insuficiente</strong>
+            <ul>
+              <li *ngFor="let falta of verificacionProduccion.insumosFaltantes">
+                {{ falta.nombre }}: falta {{ falta.faltante }}
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- ========================================== -->
+      <!-- SECCIÓN: GESTIÓN DE LOTES (No producción)  -->
+      <!-- ========================================== -->
+      <div class="lote-section" *ngIf="form.get('id_producto')?.value && !esProduccion">
+        <h4>🏷️ Gestión de Lote</h4>
+        
+        <mat-radio-group formControlName="gestion_lote" class="radio-group" *ngIf="esIngreso">
+          <mat-radio-button value="automatico">🔄 Automático</mat-radio-button>
+          <mat-radio-button value="existente">📋 Existente</mat-radio-button>
+        </mat-radio-group>
+
+        <!-- Lote Automático -->
+        <div *ngIf="esIngreso && modoLoteActual === 'automatico'" class="lote-subsection">
+          <p><strong>Número de Lote:</strong> {{ numeroLoteDisplay }}</p>
+          <mat-radio-group [(ngModel)]="periodoCaducidadSeleccionado" (change)="actualizarFechaCaducidad()" [ngModelOptions]="{standalone: true}">
+            <mat-radio-button *ngFor="let opcion of opcionesCaducidadProductoActual" [value]="opcion">
+              {{ opcion }} meses
+            </mat-radio-button>
+          </mat-radio-group>
+          <p><strong>Fecha Caducidad:</strong> {{ fechaCaducidadCalculada | date:'dd/MM/yyyy' }}</p>
+        </div>
+
+        <!-- Lote Existente -->
+        <div *ngIf="(esIngreso && modoLoteActual === 'existente') || !esIngreso" class="lote-subsection">
           <mat-form-field appearance="outline" class="full-width">
             <mat-label>Seleccionar Lote Existente *</mat-label>
             <mat-select formControlName="id_lote_existente">
               <mat-option *ngFor="let lote of lotes" [value]="lote.id_lote">
-                {{ lote.numero_lote }} | Stock: {{ lote.cantidad_actual }} | Caduca: {{ lote.fecha_caducidad | date:'dd/MM/yyyy' }}
+                {{ lote.numero_lote }} | Stock: {{ lote.cantidad_actual }}
               </mat-option>
             </mat-select>
-            <mat-error *ngIf="form.get('id_lote_existente')?.hasError('required')">
-              Seleccione un lote existente
-            </mat-error>
           </mat-form-field>
-          
-          <!-- Mostrar información detallada del lote seleccionado -->
-          <div *ngIf="loteSeleccionado" class="lote-seleccionado-info">
-            <div class="lote-info-card">
-              <div class="lote-info-row">
-                <span class="lote-info-label">📦 Lote:</span>
-                <span class="lote-info-value">{{ loteSeleccionado.numero_lote }}</span>
-              </div>
-              <div class="lote-info-row">
-                <span class="lote-info-label">📊 Stock disponible:</span>
-                <span class="lote-info-value">{{ loteSeleccionado.cantidad_actual }} unidades</span>
-              </div>
-              <div class="lote-info-row">
-                <span class="lote-info-label">📅 Fecha de caducidad:</span>
-                <span class="lote-info-value" [class.caducado]="estaCaducado(loteSeleccionado.fecha_caducidad)">
-                  {{ loteSeleccionado.fecha_caducidad | date:'dd/MM/yyyy' }}
-                  <span *ngIf="estaCaducado(loteSeleccionado.fecha_caducidad)" class="estado-caducado">
-                    ⚠️ CADUCADO
-                  </span>
-                  <span *ngIf="!estaCaducado(loteSeleccionado.fecha_caducidad)" class="estado-ok">
-                    ✅ Válido
-                  </span>
-                </span>
-              </div>
-            </div>
-          </div>
         </div>
       </div>
 
       <!-- Descripción -->
       <mat-form-field appearance="outline" class="full-width">
         <mat-label>📝 Descripción</mat-label>
-        <textarea matInput formControlName="descripcion" rows="3" 
-                  placeholder="Descripción opcional del movimiento..."></textarea>
+        <textarea matInput formControlName="descripcion" rows="2"></textarea>
       </mat-form-field>
     </form>
   </div>
 
-  <!-- Botones de acción -->
+  <!-- Botones -->
   <div class="actions">
-    <button mat-raised-button color="primary" 
-            (click)="guardar()" 
-            [disabled]="isSubmitting || form.invalid"
-            class="btn-guardar">
+    <button mat-raised-button color="primary" (click)="guardar()" [disabled]="isSubmitting || form.invalid" class="btn-guardar">
       <mat-icon *ngIf="!isSubmitting">save</mat-icon>
       <mat-spinner *ngIf="isSubmitting" diameter="20"></mat-spinner>
-      {{ isSubmitting ? 'Guardando...' : 'Guardar Movimiento' }}
+      {{ isSubmitting ? 'Procesando...' : (esProduccion ? '🚀 Producir' : 'Guardar Movimiento') }}
     </button>
-    
-    <button mat-button type="button" (click)="cancelar()" [disabled]="isSubmitting">
-      Cancelar
-    </button>
-  </div>
-
-  <!-- Overlay de carga -->
-  <div class="overlay" *ngIf="isLoading">
-    <mat-spinner diameter="50"></mat-spinner>
-    <p>Cargando datos...</p>
+    <button mat-button (click)="cancelar()" [disabled]="isSubmitting">Cancelar</button>
   </div>
 </div>

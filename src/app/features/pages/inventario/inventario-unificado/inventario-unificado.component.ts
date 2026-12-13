@@ -10,7 +10,6 @@ import { LoteListComponent } from '../../lote-list/lote-list.component';
 import { MovimientoStockListComponent } from '../../movimiento-stock-list/movimiento-stock-list.component';
 import { InventarioDashboardComponent } from '../../inventario/inventario-dashboard/inventario-dashboard.component';
 import { MovimientoStockUnificadoFormComponent } from '../../../../components/movimiento-stock-unificado-form/movimiento-stock-unificado-form.component';
-import { ProduccionRapidaComponent } from '../../../../components/produccion-rapida/produccion-rapida.component'; // ✅ AGREGAR
 
 @Component({
   selector: 'app-inventario-unificado',
@@ -18,14 +17,8 @@ import { ProduccionRapidaComponent } from '../../../../components/produccion-rap
   styleUrls: ['./inventario-unificado.component.css'],
   standalone: true,
   imports: [
-    CommonModule,
-    MatTabsModule,
-    MatCardModule,
-    MatButtonModule,
-    MatIconModule,
-    LoteListComponent,
-    MovimientoStockListComponent,
-    InventarioDashboardComponent
+    CommonModule, MatTabsModule, MatCardModule, MatButtonModule, MatIconModule,
+    LoteListComponent, MovimientoStockListComponent, InventarioDashboardComponent
   ]
 })
 export class InventarioUnificadoComponent implements OnInit, OnDestroy {
@@ -46,28 +39,13 @@ export class InventarioUnificadoComponent implements OnInit, OnDestroy {
     window.dispatchEvent(new CustomEvent('actualizar-dashboard'));
   }
 
-  crearMovimientoUnificado(): void {
+  // ✅ ÚNICO MÉTODO PARA ABRIR LA MODAL
+  abrirModalUnificada(): void {
     const dialogRef = this.dialog.open(MovimientoStockUnificadoFormComponent, {
       width: '650px',
       maxWidth: '95vw',
       maxHeight: '90vh',
       panelClass: 'movimiento-unificado-dialog'
-    });
-    
-    dialogRef.afterClosed().subscribe(result => {
-      if (result) {
-        this.actualizarComponentes();
-      }
-    });
-  }
-
-  // ✅ AGREGAR MÉTODO PARA PRODUCCIÓN
-  abrirProduccion(): void {
-    const dialogRef = this.dialog.open(ProduccionRapidaComponent, {
-      width: '600px',
-      maxWidth: '95vw',
-      maxHeight: '85vh',
-      panelClass: 'produccion-dialog'
     });
     
     dialogRef.afterClosed().subscribe(result => {

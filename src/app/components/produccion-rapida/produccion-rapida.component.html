@@ -41,6 +41,18 @@
         </div>
       </div>
     </div>
+
+    <!-- ✅ NUEVO: Selector de Período de Caducidad -->
+<mat-form-field appearance="outline" class="full-width">
+  <mat-label>📅 Período de Caducidad</mat-label>
+  <mat-select [(ngModel)]="periodoCaducidad">
+    <mat-option *ngFor="let opcion of opcionesCaducidad" [value]="opcion">
+      {{ opcion }} meses
+    </mat-option>
+  </mat-select>
+  <mat-hint>Fecha estimada: {{ calcularFechaCaducidadPreview() | date:'dd/MM/yyyy' }}</mat-hint>
+</mat-form-field>
+
     
     <!-- Descripción opcional -->
     <mat-form-field appearance="outline" class="full-width">

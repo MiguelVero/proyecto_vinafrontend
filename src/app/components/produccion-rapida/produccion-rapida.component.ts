@@ -53,7 +53,10 @@ export class ProduccionRapidaComponent implements OnInit {
   
   // Para productos de botella (paquetes de 15)
   esProductoPaquete: boolean = false;
-  
+  // ✅ NUEVO: Período de caducidad
+  periodoCaducidad: number = 12; // Por defecto 12 meses
+  opcionesCaducidad: number[] = [3, 6, 12, 18, 24]; // Opciones disponibles
+
   ngOnInit(): void {
     this.cargarProductos();
   }
@@ -127,10 +130,12 @@ export class ProduccionRapidaComponent implements OnInit {
     this.produciendo = true;
     const cantidad = this.esProductoPaquete ? this.cantidadPaquetes : this.cantidadPaquetes;
     
+    // ✅ ENVIAR periodo_meses AL BACKEND
     this.produccionService.ejecutarProduccion(
       this.productoSeleccionado!.id_producto!,
       cantidad,
-      this.descripcion || `Producción de ${this.cantidadBotellas} botellas (${this.cantidadPaquetes} paquetes)`
+      this.descripcion || `Producción de ${this.cantidadBotellas} botellas (${this.cantidadPaquetes} paquetes)`,
+      this.periodoCaducidad // ✅ NUEVO PARÁMETRO
     ).subscribe({
       next: (result) => {
         this.produciendo = false;
@@ -175,4 +180,12 @@ export class ProduccionRapidaComponent implements OnInit {
     if (stock < necesario) return 'stock-insuficiente';
     return 'stock-suficiente';
   }
+
+  // src/app/components/produccion-rapida/produccion-rapida.component.ts
+
+calcularFechaCaducidadPreview(): Date {
+  const fecha = new Date();
+  fecha.setMonth(fecha.getMonth() + this.periodoCaducidad);
+  return fecha;
+}
 }
